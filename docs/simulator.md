@@ -39,8 +39,10 @@ under "Drive it with the remote" (`http://<this computer>:8730/remote/`).
   background, as long as a remote is connected.
 
 The server listens on your whole local network so that a phone can reach
-it, has no password, and serves the `simulator/` and `remote/` folders
-only. `python3 tools/serve.py --bind 127.0.0.1` keeps it to this computer.
+it and asks for no password: anyone in your network can drive the
+simulator. Pages from other web sites cannot, and it serves the
+`simulator/` and `remote/` folders only. `python3 tools/serve.py --bind
+127.0.0.1` keeps it to this computer.
 
 ## Using it
 

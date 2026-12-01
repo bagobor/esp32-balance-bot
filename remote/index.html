@@ -289,11 +289,13 @@ function buildParams() {
     if (!p) return;
     const box = document.createElement('div');
     box.className = 'param';
-    box.innerHTML = `<div class="row"><label for="p-${name}"></label><output></output></div>` +
-      (hint ? '<p></p>' : '') + `<input type="range" id="p-${name}">`;
+    box.innerHTML = '<div class="row"><label></label><output></output></div>' +
+      (hint ? '<p></p>' : '') + '<input type="range">';
     box.querySelector('label').textContent = label;
+    box.querySelector('label').htmlFor = `p-${name}`;
     if (hint) box.querySelector('p').textContent = hint;
     const input = box.querySelector('input');
+    input.id = `p-${name}`;
     const out = box.querySelector('output');
     input.min = p.lo; input.max = p.hi; input.step = (p.hi - p.lo) / 400; input.value = p.v;
     const show = (v) => { out.innerHTML = fmt(v) + (unit ? `<small>${unit}</small>` : ''); };
@@ -522,6 +524,8 @@ function handle(data) {
     else if (m.st === 1) setStatus('Balancing', 'go');
     else setStatus('Stand me upright to start', '');
   } else if (m.t === 'par') {
+    // Only what a parameter can look like: the name ends up in the page.
+    if (!/^[a-z0-9_]{1,32}$/.test(m.n) || ![m.v, m.lo, m.hi].every(Number.isFinite)) return;
     const p = params.get(m.n);
     if (p && p.el) { p.v = m.v; if (document.activeElement !== p.el.input) p.el.input.value = m.v; p.el.show(m.v); }
     else { params.set(m.n, { v: m.v, lo: m.lo, hi: m.hi }); paramsDirty = true; }

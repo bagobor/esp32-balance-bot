@@ -13,13 +13,16 @@ robot in the simulator instead of its built-in stand-in:
 code can be tried against the simulator too.
 
 Only the Python standard library is used. This is a tool for your desk: it
-listens on every network interface so that a phone can reach it and has no
-access control. It serves the simulator/ and remote/ folders and nothing
-else of the repository.
+listens on every network interface so that a phone can reach it and asks for
+no password, so anyone in your network can drive the simulator. Web pages
+from elsewhere cannot: a browser's socket is accepted only from the pages
+served here. It serves the simulator/ and remote/ folders and nothing else
+of the repository.
 """
 import argparse
 import base64
 import hashlib
+import ipaddress
 import json
 import socket
 import struct
@@ -32,6 +35,7 @@ WEBSOCKET_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 MAX_REMOTES = 16
 MAX_FROM_REMOTE = 96        # the robot's own limit for one command
 MAX_FROM_SIMULATOR = 4096
+LOCAL_NAMES = (".local", ".localhost", ".lan", ".home.arpa", ".internal", ".test")
 
 
 class Peer:
@@ -248,7 +252,28 @@ class Handler(SimpleHTTPRequestHandler):
         else:
             self.send_error(404)
 
+    def own_page(self):
+        """False for a socket opened by a web page that this server did not serve.
+
+        A browser names the page's site in Origin, and it must be the address
+        this server was reached at. That address must be a local one, which
+        stops a site that points its own name at this computer. Programs
+        that are not browsers send no Origin and are let in.
+        """
+        host = self.headers.get("Host", "").lower()
+        name = host[1:host.index("]")] if host.startswith("[") and "]" in host else host.rsplit(":", 1)[0]
+        try:
+            ipaddress.ip_address(name)
+        except ValueError:
+            if not (name and ("." not in name or name.endswith(LOCAL_NAMES))):
+                return False
+        origin = self.headers.get("Origin")
+        return origin is None or origin.lower() in ("http://" + host, "https://" + host)
+
     def websocket(self, path):
+        if not self.own_page():
+            self.send_error(403)
+            return
         key = self.headers.get("Sec-WebSocket-Key")
         if not key:
             self.send_error(400)
