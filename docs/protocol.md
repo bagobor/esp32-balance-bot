@@ -1,0 +1,83 @@
+# Remote protocol
+
+The remote talks to the robot over one WebSocket at `ws://<robot>/ws`. The
+page the robot serves at `/` is one client; anything else that can open a
+WebSocket (a script, a phone app, a game controller bridge) can drive the
+robot the same way. Several clients may be connected at once.
+
+Messages are short text frames.
+
+## Client to robot
+
+Comma-separated, one command per frame.
+
+| Message | Meaning |
+|---|---|
+| `d,<throttle>,<steer>` | Drive. Both values from −1 to 1. Throttle 1 is `max_speed` forward, steer 1 is `max_yaw_rate` to the right. Send it at least twice a second while driving: after `cmd_timeout` (0.5 s) without one the robot stops and holds its place. The stock remote sends 20 per second. |
+| `arm,1` / `arm,0` | Allow balancing / switch the motors off. `arm,0` works at any time and is what the Stop button sends. |
+| `set,<name>,<value>` | Change a tuning parameter. The value is clamped to the parameter's range, and the robot answers with a `par` message holding the value it now uses. |
+| `get` | Ask for all parameters (one `par` message each). |
+| `save` | Store the current parameters in flash so they survive a restart. |
+| `defaults` | Go back to the built-in parameters (not stored until `save`). |
+| `cal` | Measure the gyro offset again. The robot must be lying still with the motors off. |
+
+Example, from a browser console on a computer connected to the robot's WiFi:
+
+```js
+const ws = new WebSocket('ws://192.168.4.1/ws');
+ws.onmessage = (e) => console.log(e.data);
+ws.onopen = () => setInterval(() => ws.send('d,0.3,0'), 100);  // creep forward
+```
+
+## Robot to client
+
+JSON, one object per frame. `t` tells the kind.
+
+### Telemetry, ten times a second
+
+```json
+{"t":"tel","st":1,"arm":1,"flt":0,"pitch":-1.42,"tgt":-0.80,"spd":0.212,"spt":0.250,"dist":3.41,"bat":11.62,"hz":200}
+```
+
+| Field | Meaning |
+|---|---|
+| `st` | 0 idle (motors off, waiting to be stood up), 1 balancing |
+| `arm` | 1 if balancing is allowed, 0 after Stop |
+| `flt` | fault bits: 1 IMU not answering, 2 battery empty (motors disabled), 4 battery low (warning) |
+| `pitch` | tilt in degrees, positive = leaning forward |
+| `tgt` | tilt the controller is aiming for, degrees |
+| `spd` | speed in m/s, from the wheel steps |
+| `spt` | speed being asked for, m/s, after the acceleration limit |
+| `dist` | distance travelled since power-on, m |
+| `bat` | battery voltage, 0 if no divider is fitted |
+| `hz` | measured rate of the control loop |
+
+### Parameter
+
+```json
+{"t":"par","n":"kp_angle","v":600,"lo":0,"hi":3000}
+```
+
+Sent for every parameter when a client connects, after `get` and
+`defaults`, and for the one parameter after each `set`. `lo` and `hi` are
+the allowed range.
+
+### Message for the person driving
+
+```json
+{"t":"msg","text":"Battery empty - motors off. Recharge now."}
+```
+
+## Parameters
+
+Names, defaults and ranges live in one table in
+[`core/src/balance_core.cpp`](../core/src/balance_core.cpp); the remote, the
+serial console and the simulator all read that table, so a parameter added
+there shows up everywhere. What each one does is described in
+[tuning.md](tuning.md).
+
+## Serial console
+
+The same commands are available over USB at 115200 baud, with spaces
+instead of commas (`set kp_angle 650`, `arm 0`), plus `status` and `test`.
+Type `help` for the list.

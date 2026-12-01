@@ -1,0 +1,127 @@
+# Firmware
+
+The firmware is a [PlatformIO](https://platformio.org) project in
+[`firmware/`](../firmware). It targets the ESP32-S3-DevKitC-1; any ESP32-S3
+dev board works after checking the pins in
+[`src/config.h`](../firmware/src/config.h).
+
+## Build and flash
+
+Install PlatformIO (the VS Code extension, or `pip install platformio`),
+connect the board with a USB cable to the port labelled **UART**, then:
+
+```bash
+cd firmware
+pio run -t upload
+pio device monitor
+```
+
+The first build downloads the ESP32 toolchain and takes a few minutes. If
+the upload cannot find the board, hold **BOOT**, tap **RESET**, release
+**BOOT** and try again.
+
+The remote-control page ([`remote/index.html`](../remote/index.html)) is
+packed into the firmware at build time, so there is no separate file system
+to upload.
+
+## Settings to check first
+
+All of them are in `src/config.h`:
+
+| Setting | Change it when |
+|---|---|
+| `PIN_…` | your wiring differs from [wiring.md](wiring.md) |
+| `MICROSTEPS` | the driver jumpers are not set to 1/16 |
+| `INVERT_LEFT_MOTOR`, `INVERT_RIGHT_MOTOR` | a wheel turns backwards in the `test` command |
+| `IMU_AXIS_FORWARD`, `IMU_AXIS_UP` | the IMU is not lying flat with X pointing forward |
+| `BATTERY_CELLS`, `BATTERY_DIVIDER` | you use another battery or other divider resistors |
+| `WIFI_AP_NAME`, `WIFI_AP_PASSWORD` | always worth changing the password |
+| `STATUS_LED_PIN` | 48 on DevKitC-1 v1.0, 38 on v1.1, −1 for no LED |
+
+Gains and speed limits are not compiled in. They are changed while the
+robot runs and stored in flash (see [tuning.md](tuning.md)).
+
+## First start, step by step
+
+Do this with the robot lying on its back and the wheels free.
+
+1. **Console.** Open `pio device monitor`. After a reset the robot prints
+   `Balance bot starting`, then `Gyro calibrated`. Keep it still for those
+   two seconds. `IMU NOT FOUND` means SDA/SCL or the IMU's supply is wrong.
+2. **Sensors.** Type `status`. Lying on its back, the tilt reads about −90°;
+   standing upright about 0°; leaning forward positive. If the sign or axis
+   is wrong, fix `IMU_AXIS_FORWARD` / `IMU_AXIS_UP`.
+3. **Motors.** Type `test`. Both wheels must turn in the direction that
+   would drive the robot **forward**, one turn per second for two seconds,
+   smoothly. A wheel going backwards: flip its `INVERT_…` flag and flash
+   again. A wheel that buzzes or stutters: check the coil pairs and the
+   current limit.
+4. **WiFi.** Join the network `BalanceBot-XXXX` (password `balance123`
+   unless you changed it) with your phone and open `http://192.168.4.1`.
+   The remote shows the tilt gauge following the robot as you move it.
+5. **Balance.** Put the robot on the floor, hold it upright and still for
+   half a second. The wheels take over; let go.
+
+## What the status LED says
+
+| Colour | Meaning |
+|---|---|
+| Blue | waiting to be stood upright |
+| Green | balancing |
+| Orange | stopped from the remote (press Start) |
+| Blinking red | no IMU, or battery empty |
+
+## Safety behaviour
+
+- The motors only switch on when the robot has been held within 6° of
+  upright for 0.4 s, and switch off when it tilts past 46°. Picking it up
+  and laying it down is the normal way to stop it.
+- **Stop motors** on the remote (or the space bar, or `arm 0`) cuts the
+  motors immediately. It stays stopped until **Start**.
+- If the remote goes quiet for half a second (phone locked, out of range),
+  the robot stops driving and balances on the spot.
+- Below 3.5 V per cell the remote shows a battery warning. Below 3.3 V per
+  cell for three seconds the motors switch off and stay off.
+
+## Joining your home WiFi
+
+The robot always runs its own access point. To make it join your network as
+well (so your phone keeps its internet connection), copy
+`include/secrets.example.h` to `include/secrets.h`, fill in the network name
+and password, and flash again. The remote is then also reachable at
+`http://balancebot.local` or at the address printed in the serial console.
+`secrets.h` is ignored by git.
+
+## Serial console
+
+| Command | Does |
+|---|---|
+| `help` | list the commands |
+| `status` | state, tilt, IMU readings, battery, loop rate |
+| `test` | turn both wheels forward for 2 s (robot must be idle) |
+| `cal` | measure the gyro offset again (keep the robot still) |
+| `arm 1`, `arm 0` | allow / stop balancing |
+| `get` | list the tuning parameters |
+| `set <name> <value>` | change one |
+| `save`, `defaults` | store the parameters in flash / restore the built-in ones |
+
+## How it is put together
+
+| File | Job |
+|---|---|
+| `src/main.cpp` | 200 Hz control loop, remote commands, battery, console, LED |
+| `src/steppers.cpp` | step pulses for both motors from a 40 kHz timer interrupt |
+| `src/imu.cpp` | MPU6050 over I2C, axis mapping, gyro calibration |
+| `src/net.cpp` | WiFi, web server, WebSocket |
+| `src/storage.cpp` | parameters in flash (NVS) |
+| [`core/`](../core) | the balance controller itself, shared with the tests and the simulator |
+
+The controller has no ESP32 code in it. It takes one IMU reading and the
+drive command, and returns two wheel speeds. That is why the same source
+runs in the [simulator](simulator.md) and under the tests:
+
+```bash
+cmake -S core -B core/build
+cmake --build core/build
+ctest --test-dir core/build --output-on-failure
+```

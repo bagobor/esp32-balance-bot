@@ -1,0 +1,4 @@
+.pio/
+.vscode/
+src/remote_page.h
+include/secrets.h

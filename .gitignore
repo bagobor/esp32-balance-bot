@@ -1,0 +1,12 @@
+.DS_Store
+__pycache__/
+*.pyc
+
+# host build of the control core
+core/build/
+
+# CadQuery environment for the 3D models
+hardware/cad/.venv/
+
+# PlatformIO (see also firmware/.gitignore)
+.pio/

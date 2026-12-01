@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#e6eaee">
+<title>Balance bot remote</title>
+<!--
+  Remote control for the balance bot. One self-contained file: the firmware
+  build gzips it into the firmware image and the robot serves it at "/".
+  It talks to the robot over a WebSocket at /ws (docs/protocol.md).
+
+  Opened anywhere else (from disk, GitHub Pages, or with ?demo) it runs
+  against a small stand-in robot so the interface can be tried without hardware.
+-->
+<style>
+  :root {
+    --film: #e6eaee;      /* drafting film */
+    --sheet: #f6f8f9;
+    --ink: #14213d;
+    --slate: #5a6878;
+    --line: #b9c3cd;
+    --signal: #ffb703;    /* safety yellow */
+    --stop: #d62828;
+    --go: #1f8a7d;
+    --display: "DIN Alternate", "Bahnschrift", "Roboto Condensed", "Avenir Next Condensed", "Arial Narrow", sans-serif;
+    --text: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--film); color: var(--ink);
+    font: 15px/1.4 var(--text);
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none; overflow: hidden;
+  }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+  #app {
+    height: 100dvh; display: grid; gap: 10px;
+    grid-template-rows: auto minmax(0, 1fr) minmax(0, 1.25fr) auto;
+    padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+             max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    max-width: 560px; margin: 0 auto;
+  }
+
+  /* --- top line: what the robot is doing ------------------------------- */
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  #status { font: 600 22px/1.15 var(--display); letter-spacing: .01em; }
+  #status[data-tone="go"] { color: var(--go); }
+  #status[data-tone="stop"] { color: var(--stop); }
+  #link { color: var(--slate); font-size: 13px; text-align: right; white-space: nowrap; }
+  #link::before {
+    content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    background: var(--stop); margin-right: 6px;
+  }
+  #link[data-up="1"]::before { background: var(--go); }
+
+  /* --- tilt gauge + readouts -------------------------------------------- */
+  #panel { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 10px; min-height: 0; }
+  #gauge { background: var(--sheet); border: 1.5px solid var(--ink); border-radius: 4px; min-height: 0; }
+  #gauge svg { width: 100%; height: 100%; display: block; }
+  #readouts { display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 0; border-top: 1.5px solid var(--ink); }
+  .readout { display: flex; flex-direction: column; justify-content: center; border-bottom: 1px solid var(--line); padding: 2px 0; min-height: 0; }
+  .readout b { font: 600 clamp(22px, 7vw, 34px)/1 var(--display); font-variant-numeric: tabular-nums; }
+  .readout b small { font-size: .5em; font-weight: 500; color: var(--slate); margin-left: 3px; }
+  .readout > span { color: var(--slate); font-size: 12.5px; }
+  #battery[data-low="1"] b { color: var(--stop); }
+
+  /* --- joystick ---------------------------------------------------------- */
+  #drive { display: grid; grid-template-rows: auto minmax(0, 1fr); justify-items: center; gap: 8px; min-height: 0; }
+  #pad {
+    height: 100%; max-height: 300px; aspect-ratio: 1; max-width: 100%;
+    border-radius: 50%; position: relative; touch-action: none; cursor: grab;
+    background:
+      radial-gradient(circle, transparent 0 32%, var(--line) 32% calc(32% + 1px), transparent calc(32% + 1px)),
+      linear-gradient(var(--line), var(--line)) 50% 50% / 1px 100% no-repeat,
+      linear-gradient(var(--line), var(--line)) 50% 50% / 100% 1px no-repeat,
+      var(--sheet);
+    border: 1.5px solid var(--ink);
+  }
+  #knob {
+    position: absolute; left: 50%; top: 50%; width: 34%; aspect-ratio: 1; border-radius: 50%;
+    background: var(--signal); border: 1.5px solid var(--ink);
+    transform: translate(-50%, -50%); will-change: transform;
+    box-shadow: 0 3px 0 var(--ink);
+  }
+  #pad.held { cursor: grabbing; }
+  #pad.held #knob { box-shadow: 0 1px 0 var(--ink); }
+  #pace { display: flex; justify-self: stretch; }
+  #pace button {
+    border: 1.5px solid var(--ink); background: transparent; border-radius: 0;
+    padding: 7px 9px; font: 600 14px var(--display); flex: 1; margin-left: -1.5px;
+  }
+  #pace button:first-child { border-radius: 4px 0 0 4px; margin-left: 0; }
+  #pace button:last-child { border-radius: 0 4px 4px 0; }
+  #pace button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+
+  /* --- bottom bar -------------------------------------------------------- */
+  footer { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+  #power {
+    border: 1.5px solid var(--ink); border-radius: 4px; padding: 16px 12px;
+    font: 700 21px/1 var(--display); letter-spacing: .02em;
+    background: var(--stop); color: #fff; box-shadow: 0 4px 0 var(--ink);
+  }
+  #power[data-armed="0"] { background: var(--go); }
+  #power:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+  #open-tuning { border: 1.5px solid var(--ink); border-radius: 4px; background: var(--sheet); padding: 0 16px; font: 600 16px var(--display); }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%);
+    background: var(--ink); color: var(--sheet); padding: 9px 14px; border-radius: 4px;
+    max-width: 88vw; text-align: center; opacity: 0; pointer-events: none; transition: opacity .2s;
+  }
+  #toast.show { opacity: 1; }
+
+  /* --- tuning sheet ------------------------------------------------------ */
+  #tuning {
+    position: fixed; inset: 0; background: var(--film); display: none; flex-direction: column;
+    padding: max(10px, env(safe-area-inset-top)) 16px max(12px, env(safe-area-inset-bottom));
+    -webkit-user-select: text; user-select: text;
+  }
+  #tuning.open { display: flex; }
+  #tuning header { align-items: center; padding-bottom: 8px; border-bottom: 1.5px solid var(--ink); }
+  #tuning h2 { font: 600 22px var(--display); margin: 0; }
+  #tuning header button, .actions button {
+    border: 1.5px solid var(--ink); background: var(--sheet); border-radius: 4px; padding: 8px 12px; font: 600 15px var(--display);
+  }
+  #params { overflow-y: auto; flex: 1; max-width: 560px; width: 100%; margin: 0 auto; padding-bottom: 12px; }
+  #params h3 { font: 600 17px var(--display); margin: 18px 0 2px; }
+  #params details summary { font: 600 17px var(--display); margin: 18px 0 2px; cursor: pointer; }
+  .param { padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .param .row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .param label { font-weight: 600; }
+  .param output { font: 600 16px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .param output small { color: var(--slate); font-weight: 500; margin-left: 3px; }
+  .param p { margin: 2px 0 6px; color: var(--slate); font-size: 13px; max-width: 52ch; }
+  .param input { width: 100%; accent-color: var(--ink); height: 28px; margin: 0; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 10px; border-top: 1.5px solid var(--ink); max-width: 560px; width: 100%; margin: 0 auto; }
+  .actions .primary { background: var(--ink); color: var(--sheet); flex: 1; }
+  #no-params { color: var(--slate); padding: 24px 0; }
+
+  @media (orientation: landscape) and (max-height: 520px) {
+    #app { max-width: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
+    header { grid-column: 1 / -1; }
+    #panel { grid-column: 1; grid-row: 2; }
+    #drive { grid-column: 2; grid-row: 2 / 4; }
+    footer { grid-column: 1; grid-row: 3; }
+  }
+  @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div id="status" role="status">Connecting…</div>
+    <div id="link" data-up="0">No link</div>
+  </header>
+
+  <section id="panel" aria-label="Robot readings">
+    <div id="gauge">
+      <svg viewBox="-100 -144 200 180" role="img" aria-label="Tilt gauge">
+        <g id="ticks" stroke="#14213d" fill="#5a6878" font-family="DIN Alternate, Bahnschrift, Roboto Condensed, Arial Narrow, sans-serif" font-size="9" text-anchor="middle"></g>
+        <line x1="-92" y1="26" x2="92" y2="26" stroke="#14213d" stroke-width="1.5"/>
+        <g id="target" stroke="#5a6878" stroke-width="1.2" stroke-dasharray="4 3"><line x1="0" y1="0" x2="0" y2="-110"/></g>
+        <g id="body">
+          <rect x="-13" y="-96" width="26" height="104" rx="3" fill="#f6f8f9" stroke="#14213d" stroke-width="1.8"/>
+          <line x1="-13" y1="-34" x2="13" y2="-34" stroke="#14213d" stroke-width="1.2"/>
+          <line x1="-13" y1="-70" x2="13" y2="-70" stroke="#14213d" stroke-width="1.2"/>
+          <line x1="0" y1="-96" x2="0" y2="-108" stroke="#14213d" stroke-width="1.8"/>
+        </g>
+        <g id="wheel">
+          <circle r="26" fill="#ffb703" stroke="#14213d" stroke-width="1.8"/>
+          <circle r="5" fill="#14213d"/>
+          <line x1="0" y1="-25" x2="0" y2="-10" stroke="#14213d" stroke-width="1.8"/>
+        </g>
+      </svg>
+    </div>
+    <div id="readouts">
+      <div class="readout"><b><span id="tilt">–</span><small>°</small></b><span>Tilt</span></div>
+      <div class="readout"><b><span id="speed">–</span><small>m/s</small></b><span>Speed</span></div>
+      <div class="readout" id="battery"><b><span id="volts">–</span><small>V</small></b><span id="battery-note">Battery</span></div>
+    </div>
+  </section>
+
+  <section id="drive" aria-label="Drive">
+    <div id="pace" role="group" aria-label="Stick sensitivity">
+      <button data-pace="0.4" aria-pressed="false">Slow</button>
+      <button data-pace="0.7" aria-pressed="true">Normal</button>
+      <button data-pace="1" aria-pressed="false">Fast</button>
+    </div>
+    <div id="pad" role="application" aria-label="Joystick. Arrow keys or W A S D also drive."><div id="knob"></div></div>
+  </section>
+
+  <footer>
+    <button id="power" data-armed="1">Stop motors</button>
+    <button id="open-tuning">Tuning</button>
+  </footer>
+</div>
+
+<div id="toast" role="alert"></div>
+
+<div id="tuning" role="dialog" aria-modal="true" aria-labelledby="tuning-title">
+  <header>
+    <h2 id="tuning-title">Tuning</h2>
+    <button id="close-tuning">Back to driving</button>
+  </header>
+  <div id="params"><p id="no-params">Waiting for the robot to send its settings…</p></div>
+  <div class="actions">
+    <button class="primary" id="save">Save to robot</button>
+    <button id="calibrate">Calibrate gyro</button>
+    <button id="defaults">Restore defaults</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+
+// ----------------------------------------------------------------- settings
+// Plain-language names for the parameters the robot reports. Anything it sends
+// that is not listed here still shows up, under "Everything else".
+const GROUPS = [
+  ['Driving', [
+    ['max_speed', 'Top speed', 'm/s', 'Speed at full stick.'],
+    ['max_yaw_rate', 'Turn rate', 'rad/s', 'How fast it spins at full stick.'],
+    ['accel_limit', 'Acceleration', 'm/s²', 'How quickly it picks up and sheds speed. Lower is gentler.'],
+  ]],
+  ['Balance', [
+    ['kp_angle', 'Stiffness', '', 'How hard the wheels chase a lean. Too low: slow sway and drifting. Too high: a fast buzzing shake.'],
+    ['kd_angle', 'Damping', '', 'Calms the sway. Too high turns sensor noise into motor growl.'],
+    ['angle_trim', 'Balance point', 'rad', 'Nudge this if the robot creeps one way when it should stand still.'],
+  ]],
+  ['Speed hold', [
+    ['kp_speed', 'Speed correction', '', 'How strongly it leans to reach the speed you ask for.'],
+    ['ki_speed', 'Position hold', '', 'Pulls it back to its spot after a push. Too high makes it rock back and forth.'],
+    ['accel_ff', 'Lean into acceleration', '', 'Lean added while speeding up or braking.'],
+    ['max_tilt', 'Lean limit', 'rad', 'The most it may lean to accelerate.'],
+  ]],
+];
+const known = new Map();
+GROUPS.forEach(([, items]) => items.forEach((it) => known.set(it[0], it)));
+const params = new Map();   // name -> {v, lo, hi, el}
+
+function fmt(v) {
+  const a = Math.abs(v);
+  return a >= 100 ? v.toFixed(0) : a >= 10 ? v.toFixed(1) : a >= 1 ? v.toFixed(2) : v.toFixed(3);
+}
+
+function buildParams() {
+  const root = $('params');
+  root.textContent = '';
+  const add = (parent, name, label, unit, hint) => {
+    const p = params.get(name);
+    if (!p) return;
+    const box = document.createElement('div');
+    box.className = 'param';
+    box.innerHTML = `<div class="row"><label for="p-${name}"></label><output></output></div>` +
+      (hint ? '<p></p>' : '') + `<input type="range" id="p-${name}">`;
+    box.querySelector('label').textContent = label;
+    if (hint) box.querySelector('p').textContent = hint;
+    const input = box.querySelector('input');
+    const out = box.querySelector('output');
+    input.min = p.lo; input.max = p.hi; input.step = (p.hi - p.lo) / 400; input.value = p.v;
+    const show = (v) => { out.innerHTML = fmt(v) + (unit ? `<small>${unit}</small>` : ''); };
+    show(p.v);
+    input.addEventListener('input', () => { const v = +input.value; show(v); p.v = v; queueSet(name, v); });
+    p.el = { input, show };
+    parent.appendChild(box);
+  };
+  for (const [title, items] of GROUPS) {
+    if (!items.some((it) => params.has(it[0]))) continue;
+    const h = document.createElement('h3'); h.textContent = title; root.appendChild(h);
+    items.forEach(([name, label, unit, hint]) => add(root, name, label, unit, hint));
+  }
+  const rest = [...params.keys()].filter((n) => !known.has(n));
+  if (rest.length) {
+    const d = document.createElement('details');
+    d.innerHTML = '<summary>Everything else</summary>';
+    rest.forEach((name) => add(d, name, name.replace(/_/g, ' '), '', ''));
+    root.appendChild(d);
+  }
+}
+
+// Sliders fire continuously; send each parameter at most ten times a second.
+const pendingSets = new Map();
+function queueSet(name, v) { pendingSets.set(name, v); }
+setInterval(() => {
+  pendingSets.forEach((v, name) => send(`set,${name},${v}`));
+  pendingSets.clear();
+}, 100);
+
+// --------------------------------------------------------------------- link
+let socket = null, up = false, lastMessage = 0, demo = null;
+// The robot serves this page at "/" and redirects every other path there, so
+// any other location (a file, this repository on a web server) means no robot.
+const isRobot = location.protocol === 'http:' && location.pathname === '/' &&
+  !/[?&]demo\b/.test(location.search);
+
+function send(text) {
+  if (demo) demo.receive(text);
+  else if (socket && socket.readyState === 1) socket.send(text);
+}
+
+function setLink(isUp) {
+  up = isUp;
+  $('link').dataset.up = isUp ? 1 : 0;
+  $('link').textContent = demo ? 'Demo, no robot' : isUp ? 'Connected' : 'No link';
+  if (!isUp) setStatus('Connecting…', '');
+}
+
+function connect() {
+  socket = new WebSocket(`ws://${location.host}/ws`);
+  socket.onopen = () => { lastMessage = performance.now(); setLink(true); };
+  socket.onmessage = (e) => { lastMessage = performance.now(); handle(e.data); };
+  socket.onclose = () => { setLink(false); setTimeout(connect, 800); };
+  socket.onerror = () => socket.close();
+}
+// A link that stays "open" but has gone silent (robot switched off, out of
+// range) is reported as lost after two seconds.
+setInterval(() => {
+  if (!demo && up && performance.now() - lastMessage > 2000) { setLink(false); try { socket.close(); } catch (e) {} }
+}, 500);
+
+// ---------------------------------------------------------------- telemetry
+let armed = true;
+function setStatus(text, tone) { $('status').textContent = text; $('status').dataset.tone = tone; }
+
+let paramsDirty = false;
+function handle(data) {
+  let m; try { m = JSON.parse(data); } catch (e) { return; }
+  if (m.t === 'tel') {
+    armed = !!m.arm;
+    $('tilt').textContent = m.pitch.toFixed(1);
+    $('speed').textContent = m.spd.toFixed(2);
+    $('body').setAttribute('transform', `rotate(${Math.max(-60, Math.min(60, m.pitch))})`);
+    $('target').setAttribute('transform', `rotate(${Math.max(-60, Math.min(60, m.tgt))})`);
+    $('wheel').setAttribute('transform', `rotate(${(m.dist / 0.045) * 57.3 % 360})`);
+    const low = (m.flt & 6) !== 0;
+    $('battery').dataset.low = low ? 1 : 0;
+    $('volts').textContent = m.bat > 0 ? m.bat.toFixed(1) : '–';
+    $('battery-note').textContent = m.bat > 0 ? (low ? 'Battery low' : 'Battery') : 'Battery not measured';
+    $('power').dataset.armed = armed ? 1 : 0;
+    $('power').textContent = armed ? 'Stop motors' : 'Start';
+    if (m.flt & 1) setStatus('Motion sensor not found', 'stop');
+    else if (m.flt & 2) setStatus('Battery empty, recharge', 'stop');
+    else if (!armed) setStatus('Stopped', 'stop');
+    else if (m.st === 1) setStatus('Balancing', 'go');
+    else setStatus('Stand me upright to start', '');
+  } else if (m.t === 'par') {
+    const p = params.get(m.n);
+    if (p && p.el) { p.v = m.v; if (document.activeElement !== p.el.input) p.el.input.value = m.v; p.el.show(m.v); }
+    else { params.set(m.n, { v: m.v, lo: m.lo, hi: m.hi }); paramsDirty = true; }
+  } else if (m.t === 'msg') {
+    toast(m.text);
+  }
+}
+setInterval(() => { if (paramsDirty) { paramsDirty = false; buildParams(); } }, 200);
+
+let toastTimer = 0;
+function toast(text) {
+  $('toast').textContent = text;
+  $('toast').classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2600);
+}
+
+// ----------------------------------------------------------------- joystick
+const stick = { x: 0, y: 0 };      // from the on-screen pad, -1..1
+const keys = new Set();
+let pace = 0.7;
+const pad = $('pad'), knob = $('knob');
+
+function moveStick(e) {
+  const r = pad.getBoundingClientRect();
+  const reach = r.width * 0.33;
+  let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+  const d = Math.hypot(dx, dy);
+  if (d > reach) { dx *= reach / d; dy *= reach / d; }
+  stick.x = dx / reach; stick.y = -dy / reach;
+  knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+}
+function releaseStick() {
+  stick.x = stick.y = 0;
+  knob.style.transform = 'translate(-50%, -50%)';
+  pad.classList.remove('held');
+}
+pad.addEventListener('pointerdown', (e) => { pad.setPointerCapture(e.pointerId); pad.classList.add('held'); moveStick(e); });
+pad.addEventListener('pointermove', (e) => { if (pad.classList.contains('held')) moveStick(e); });
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => pad.addEventListener(t, releaseStick));
+window.addEventListener('blur', () => { keys.clear(); releaseStick(); });
+
+const KEYMAP = { ArrowUp: 'f', KeyW: 'f', ArrowDown: 'b', KeyS: 'b', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' };
+window.addEventListener('keydown', (e) => {
+  if ($('tuning').classList.contains('open')) { if (e.code === 'Escape') closeTuning(); return; }
+  if (e.code === 'Space') { e.preventDefault(); send('arm,0'); return; }
+  if (KEYMAP[e.code]) { e.preventDefault(); keys.add(KEYMAP[e.code]); }
+});
+window.addEventListener('keyup', (e) => { if (KEYMAP[e.code]) keys.delete(KEYMAP[e.code]); });
+
+function readGamepad() {
+  const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null;
+  if (!gp) return null;
+  const dead = (v) => (Math.abs(v) < 0.12 ? 0 : v);
+  const steer = dead(gp.axes[2] !== undefined ? gp.axes[2] : gp.axes[0]) || dead(gp.axes[0]);
+  if (gp.buttons[1] && gp.buttons[1].pressed) send('arm,0');
+  return { x: steer, y: -dead(gp.axes[1]) };
+}
+
+// The robot zeroes its drive command if it hears nothing for half a second,
+// so the stick position goes out 20 times a second, centred or not.
+setInterval(() => {
+  let x = stick.x, y = stick.y;
+  if (keys.size) { x = (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0); y = (keys.has('f') ? 1 : 0) - (keys.has('b') ? 1 : 0); }
+  const gp = readGamepad();
+  if (gp && (gp.x || gp.y)) { x = gp.x; y = gp.y; }
+  // Squared steering: fine control near the centre, full rate at the edge.
+  const steer = Math.sign(x) * x * x;
+  if (up || demo) send(`d,${(y * pace).toFixed(3)},${(steer * Math.max(pace, 0.6)).toFixed(3)}`);
+}, 50);
+
+document.querySelectorAll('#pace button').forEach((b) => b.addEventListener('click', () => {
+  pace = +b.dataset.pace;
+  document.querySelectorAll('#pace button').forEach((o) => o.setAttribute('aria-pressed', o === b));
+}));
+
+// ------------------------------------------------------------------ buttons
+$('power').addEventListener('click', () => send(armed ? 'arm,0' : 'arm,1'));
+function closeTuning() { $('tuning').classList.remove('open'); $('open-tuning').focus(); }
+$('open-tuning').addEventListener('click', () => { releaseStick(); $('tuning').classList.add('open'); $('close-tuning').focus(); });
+$('close-tuning').addEventListener('click', closeTuning);
+$('save').addEventListener('click', () => send('save'));
+$('calibrate').addEventListener('click', () => send('cal'));
+$('defaults').addEventListener('click', () => { if (confirm('Restore the factory tuning? This erases the settings saved on the robot.')) send('defaults'); });
+
+// Tick marks of the gauge: every 5 degrees, labelled every 15.
+(() => {
+  let s = '';
+  for (let a = -45; a <= 45; a += 5) {
+    const major = a % 15 === 0, r1 = 114, r2 = major ? 123 : 119;
+    const sn = Math.sin(a * Math.PI / 180), cs = Math.cos(a * Math.PI / 180);
+    s += `<line x1="${(r1 * sn).toFixed(1)}" y1="${(-r1 * cs).toFixed(1)}" x2="${(r2 * sn).toFixed(1)}" y2="${(-r2 * cs).toFixed(1)}" stroke-width="${major ? 1.5 : 0.8}"/>`;
+    if (major) s += `<text x="${(133 * sn).toFixed(1)}" y="${(-133 * cs + 3).toFixed(1)}" stroke="none">${Math.abs(a)}</text>`;
+  }
+  $('ticks').innerHTML = s;
+})();
+
+// --------------------------------------------------------------------- demo
+// A stand-in robot with the same message interface, for trying the remote
+// without hardware. It is a crude point model, not the real controller - the
+// simulator in this repository runs the real one.
+class DemoRobot {
+  constructor() {
+    this.p = { max_speed: [0.6, 0.05, 2], max_yaw_rate: [3, 0.2, 10], accel_limit: [1.2, 0.1, 10],
+      kp_angle: [600, 0, 3000], kd_angle: [55, 0, 300], angle_trim: [0, -0.3, 0.3],
+      kp_speed: [0.35, 0, 2], ki_speed: [0.25, 0, 2], accel_ff: [0.2, 0, 1], max_tilt: [0.26, 0.02, 0.6] };
+    this.armed = true; this.v = 0; this.want = 0; this.dist = 0; this.pitch = 0; this.heard = 0; this.t = 0;
+    setInterval(() => this.step(0.05), 50);
+    setTimeout(() => this.sendParams(), 100);
+  }
+  sendParams() {
+    for (const [n, [v, lo, hi]] of Object.entries(this.p)) handle(JSON.stringify({ t: 'par', n, v, lo, hi }));
+  }
+  receive(text) {
+    const [verb, a, b] = text.split(',');
+    if (verb === 'd') { this.want = +a * this.p.max_speed[0]; this.heard = this.t; }
+    else if (verb === 'arm') this.armed = a === '1';
+    else if (verb === 'set' && this.p[a]) { this.p[a][0] = +b; handle(JSON.stringify({ t: 'par', n: a, v: +b, lo: this.p[a][1], hi: this.p[a][2] })); }
+    else if (verb === 'save') handle('{"t":"msg","text":"Settings saved (demo: nothing is stored)"}');
+    else if (verb === 'cal') handle('{"t":"msg","text":"Gyro calibrated (demo)"}');
+    else if (verb === 'defaults') handle('{"t":"msg","text":"Defaults restored (demo)"}');
+  }
+  step(dt) {
+    this.t += dt;
+    const want = this.armed && this.t - this.heard < 0.5 ? this.want : 0;
+    const limit = this.p.accel_limit[0] * dt;
+    const accel = Math.max(-limit, Math.min(limit, want - this.v)) / dt;
+    this.v += accel * dt; this.dist += this.v * dt;
+    const lean = this.armed ? accel * 12 + Math.sin(this.t * 2.1) * 0.25 : 0;
+    this.pitch += (lean - this.pitch) * 0.35;
+    handle(JSON.stringify({ t: 'tel', st: this.armed ? 1 : 0, arm: this.armed ? 1 : 0, flt: 0, pitch: this.pitch,
+      tgt: this.armed ? accel * 10 : 0, spd: this.v, spt: want, dist: this.dist, bat: 11.6, hz: 200 }));
+  }
+}
+
+if (isRobot) connect();
+else { demo = new DemoRobot(); setLink(true); }
+</script>
+</body>
+</html>

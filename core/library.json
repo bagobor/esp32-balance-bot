@@ -1,0 +1,9 @@
+{
+  "name": "balance_core",
+  "version": "0.1.0",
+  "description": "Hardware-independent balance controller shared by the firmware, the tests and the simulator",
+  "build": {
+    "srcDir": "src",
+    "includeDir": "src"
+  }
+}

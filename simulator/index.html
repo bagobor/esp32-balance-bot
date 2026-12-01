@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e6eaee">
+<title>Balance bot simulator</title>
+<meta name="description" content="Drive, push and tune a two-wheeled self-balancing robot in the browser. Runs the robot's real control code.">
+<style>
+  :root {
+    --film: #e6eaee;
+    --sheet: #f6f8f9;
+    --ink: #14213d;
+    --slate: #5a6878;
+    --line: #b9c3cd;
+    --signal: #ffb703;
+    --signal-deep: #c47f00;
+    --stop: #d62828;
+    --go: #1f8a7d;
+    --display: "DIN Alternate", "Bahnschrift", "Roboto Condensed", "Avenir Next Condensed", "Arial Narrow", sans-serif;
+    --text: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--film); color: var(--ink); font: 15px/1.45 var(--text); overflow: hidden; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  h1, h2, h3, p { margin: 0; }
+
+  #app { height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) 410px; }
+
+  /* --- the 3D view ------------------------------------------------------- */
+  #stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+  #view { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  #view:active { cursor: grabbing; }
+  #status {
+    position: absolute; left: 20px; top: 16px; font: 600 26px/1.1 var(--display); pointer-events: none;
+  }
+  #status[data-tone="go"] { color: var(--go); }
+  #status[data-tone="stop"] { color: var(--stop); }
+  #clock { position: absolute; right: 20px; top: 20px; color: var(--slate); font-variant-numeric: tabular-nums; pointer-events: none; }
+  #hint { position: absolute; right: 20px; bottom: 16px; color: var(--slate); font-size: 13px; text-align: right; pointer-events: none; max-width: 60%; }
+  #pad {
+    position: absolute; left: 20px; bottom: 20px; width: 132px; aspect-ratio: 1; border-radius: 50%;
+    touch-action: none; cursor: grab; border: 1.5px solid var(--ink);
+    background:
+      linear-gradient(var(--line), var(--line)) 50% 50% / 1px 100% no-repeat,
+      linear-gradient(var(--line), var(--line)) 50% 50% / 100% 1px no-repeat,
+      rgba(246, 248, 249, .82);
+  }
+  #knob {
+    position: absolute; left: 50%; top: 50%; width: 38%; aspect-ratio: 1; border-radius: 50%;
+    background: var(--signal); border: 1.5px solid var(--ink); transform: translate(-50%, -50%);
+    box-shadow: 0 3px 0 var(--ink);
+  }
+  #failure { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; padding: 32px; text-align: center; }
+  #failure.show { display: flex; }
+
+  /* --- side panel -------------------------------------------------------- */
+  #panel { background: var(--sheet); border-left: 1.5px solid var(--ink); overflow-y: auto; padding: 18px 20px 28px; }
+  #panel h1 { font: 600 24px/1.15 var(--display); }
+  #panel .lede { color: var(--slate); margin-top: 6px; max-width: 46ch; }
+  #panel h2 { font: 600 18px var(--display); margin: 22px 0 8px; padding-top: 12px; border-top: 1.5px solid var(--ink); }
+
+  .readouts { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 16px; border-top: 1.5px solid var(--ink); }
+  .readouts div { padding: 8px 0 6px; border-bottom: 1px solid var(--line); }
+  .readouts b { display: block; font: 600 28px/1 var(--display); font-variant-numeric: tabular-nums; }
+  .readouts b small { font-size: .5em; font-weight: 500; color: var(--slate); margin-left: 3px; }
+  .readouts div > span { color: var(--slate); font-size: 12.5px; }
+
+  .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .buttons button, .plain {
+    border: 1.5px solid var(--ink); background: var(--sheet); border-radius: 4px; padding: 9px 10px;
+    font: 600 15px var(--display); text-align: left; box-shadow: 0 2px 0 var(--ink);
+  }
+  .buttons button:active, .plain:active { transform: translateY(2px); box-shadow: none; }
+  .buttons button kbd { float: right; font: 500 12px var(--text); color: var(--slate); }
+  .buttons .warn { background: var(--signal); }
+
+  .segmented { display: flex; margin-top: 4px; }
+  .segmented button {
+    flex: 1; border: 1.5px solid var(--ink); background: transparent; padding: 7px 4px; margin-left: -1.5px;
+    font: 600 14px var(--display);
+  }
+  .segmented button:first-child { margin-left: 0; border-radius: 4px 0 0 4px; }
+  .segmented button:last-child { border-radius: 0 4px 4px 0; }
+  .segmented button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
+  .field-label { display: block; font-weight: 600; margin-top: 14px; }
+
+  .plot { margin-top: 12px; }
+  .plot .head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .plot .head b { font-weight: 600; }
+  .plot .key { color: var(--slate); font-size: 12.5px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .plot .key i { display: inline-block; width: 14px; height: 0; border-top: 2.5px solid; vertical-align: middle; margin-right: 4px; }
+  .plot canvas { width: 100%; height: 92px; display: block; background: #fff; border: 1px solid var(--line); margin-top: 4px; }
+
+  .param { padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .param .row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .param label { font-weight: 600; }
+  .param output { font: 600 16px var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .param output small { color: var(--slate); font-weight: 500; margin-left: 3px; }
+  .param p { margin: 2px 0 4px; color: var(--slate); font-size: 13px; }
+  .param input { width: 100%; accent-color: var(--ink); height: 24px; margin: 0; }
+  .param .undo { border: 0; background: none; padding: 0 0 0 8px; color: var(--stop); font-size: 12.5px; text-decoration: underline; visibility: hidden; }
+  .param.changed .undo { visibility: visible; }
+  details summary { font: 600 16px var(--display); margin: 14px 0 2px; cursor: pointer; }
+  h3 { font: 600 16px var(--display); margin: 14px 0 0; }
+
+  #export { margin-top: 14px; }
+  #export pre { background: #fff; border: 1px solid var(--line); padding: 8px 10px; margin: 8px 0 0; font-size: 13px; overflow-x: auto; white-space: pre-wrap; }
+  #export p { color: var(--slate); font-size: 13px; margin-top: 6px; }
+  footer { margin-top: 24px; color: var(--slate); font-size: 13px; }
+  footer a { color: var(--ink); }
+
+  @media (max-width: 860px) {
+    #app { grid-template-columns: 1fr; grid-template-rows: 50dvh minmax(0, 1fr); }
+    #panel { border-left: 0; border-top: 1.5px solid var(--ink); }
+    #hint { display: none; }
+    .buttons button kbd { display: none; }
+    #status { font-size: 22px; left: 14px; top: 12px; }
+    #pad { width: 108px; left: 14px; bottom: 14px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <main id="stage">
+    <canvas id="view" aria-label="3D view of the robot. Drag to look around, scroll to zoom."></canvas>
+    <div id="status" role="status">Loading…</div>
+    <div id="clock"></div>
+    <div id="pad" role="application" aria-label="Joystick"><div id="knob"></div></div>
+    <p id="hint">Drag to look around, scroll to zoom.<br>W A S D or the arrow keys drive.</p>
+    <div id="failure"></div>
+  </main>
+
+  <aside id="panel">
+    <h1>Balance bot simulator</h1>
+    <p class="lede">The robot's own control code, compiled for the browser, balancing a physics model of the printed robot. Shove it, starve the motors, change the gains.</p>
+
+    <div class="readouts">
+      <div><b><span id="tilt">0.0</span><small>°</small></b><span>Tilt</span></div>
+      <div><b><span id="speed">0.00</span><small>m/s</small></b><span>Speed</span></div>
+      <div><b><span id="travel">0.0</span><small>m</small></b><span>Travelled</span></div>
+    </div>
+
+    <h2>Disturb it</h2>
+    <div class="buttons">
+      <button id="push-back">Push from behind <kbd>Space</kbd></button>
+      <button id="push-front">Push from the front <kbd>B</kbd></button>
+      <button id="knock" class="warn">Knock it over <kbd>K</kbd></button>
+      <button id="stand">Stand it up <kbd>U</kbd></button>
+      <button id="arm">Switch motors off <kbd>M</kbd></button>
+      <button id="reset">Start over <kbd>R</kbd></button>
+    </div>
+    <div id="push-slot"></div>
+    <span class="field-label" id="time-label">Speed of time</span>
+    <div class="segmented" id="time" role="group" aria-labelledby="time-label">
+      <button data-scale="0">Paused</button>
+      <button data-scale="0.1">1/10</button>
+      <button data-scale="0.25">1/4</button>
+      <button data-scale="1" aria-pressed="true">Real time</button>
+    </div>
+
+    <h2>What it is doing</h2>
+    <div class="plot">
+      <div class="head"><b>Tilt, degrees</b>
+        <span class="key"><span><i style="border-color:#14213d"></i>actual</span><span><i style="border-color:#1f8a7d"></i>what the robot senses</span><span><i style="border-color:#c47f00"></i>what it aims for</span></span></div>
+      <canvas id="plot-tilt"></canvas>
+    </div>
+    <div class="plot">
+      <div class="head"><b>Speed, m/s</b>
+        <span class="key"><span><i style="border-color:#14213d"></i>actual</span><span><i style="border-color:#c47f00"></i>asked for</span></span></div>
+      <canvas id="plot-speed"></canvas>
+    </div>
+    <div class="plot">
+      <div class="head"><b>Motor effort, % of available torque</b>
+        <span class="key"><span><i style="border-color:#d62828"></i>skipping steps</span></span></div>
+      <canvas id="plot-effort"></canvas>
+    </div>
+
+    <h2>Controller</h2>
+    <div id="controller"></div>
+    <div id="export">
+      <button class="plain" id="copy">Copy changes for the real robot</button>
+      <div id="export-out"></div>
+    </div>
+
+    <h2>Robot</h2>
+    <div id="robot"></div>
+
+    <footer>The physics is a model, so treat the numbers as a starting point for the real robot, not a promise. How it works is described in <a href="https://github.com/bagobor/esp32-balance-bot/blob/main/docs/simulator.md">the project's notes on the simulator</a>.</footer>
+  </aside>
+</div>
+<script type="module" src="sim.js"></script>
+</body>
+</html>

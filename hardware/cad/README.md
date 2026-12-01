@@ -1,0 +1,86 @@
+# CAD source
+
+Every printed part of the robot is generated from the Python files in this
+folder with [CadQuery](https://cadquery.readthedocs.io). Do not edit the STL or
+STEP files by hand: change a number in `params.py` and rebuild.
+
+## Set up and rebuild
+
+From the repository root:
+
+```sh
+uv venv --python 3.12 hardware/cad/.venv
+uv pip install --python hardware/cad/.venv/bin/python -r hardware/cad/requirements.txt
+hardware/cad/.venv/bin/python hardware/cad/build.py
+```
+
+This rewrites `hardware/stl/*.stl`, `hardware/step/*.step` and `docs/img/*.png`,
+prints the part table and runs the checks. The exit code is non-zero if a check
+fails. A full build takes about a minute.
+
+| Option | Effect |
+| --- | --- |
+| `--no-render` | skip the pictures |
+| `--no-checks` | skip the interference and clearance checks |
+| `--out DIR` | write `hardware/` and `docs/img/` under `DIR` instead of the repository |
+
+To try a value without editing a file, pass it in `BOT_PARAMS`:
+
+```sh
+BOT_PARAMS="MOTOR_LENGTH=48 PRINT_HOLE_COMP=0.2" \
+  hardware/cad/.venv/bin/python hardware/cad/build.py --out /tmp/try --no-render
+```
+
+## Files
+
+| File | Contents |
+| --- | --- |
+| `params.py` | every dimension, in mm, with a comment; derived values at the bottom |
+| `parts.py` | the printed parts, each in its print orientation, and the `PRINTED` list |
+| `vitamins.py` | bought parts as simple solids: motor, screws, nuts, perfboard, battery, switch, jack |
+| `assembly.py` | places every part in robot coordinates; assigns assembly steps and exploded-view offsets |
+| `checks.py` | STL checks, interference between all solids, clearances, fastener length rules |
+| `render.py` | off-screen VTK renderer (no window is opened) with Pillow labels |
+| `illustrations.py` | the eight pictures in `docs/img/` |
+| `build.py` | the entry point |
+
+Coordinates: X to the robot's right, Y forward, Z up. The origin is the midpoint
+of the wheel axle, which runs along X. The ground is at `z = -TIRE_OD / 2`.
+
+## What the build checks
+
+- Each STL is watertight, one body, sits on the bed, fits a 180 x 180 mm bed and
+  has the same volume as the CAD solid. The table also lists the area that
+  overhangs by more than about 45 degrees.
+- No two solids in the assembly intersect. The tyre on its rim is the one
+  intended overlap: the tyre is modelled relaxed, 0.6 mm smaller than the rim.
+- Shelf holes line up with the side-plate holes, and each screw length matches
+  the stack it goes through.
+
+## Common changes
+
+**Motor length.** Set `MOTOR_LENGTH`. Bodies of 34, 40 and 48 mm fit between the
+plates; 48 mm leaves 4 mm between the two motor backs. No printed part changes.
+Longer motors need a larger `INNER_WIDTH`, which also lengthens the three
+shelves.
+
+**Wheel diameter.** Set `TIRE_OD`. The rim, the tyre and the ground level follow.
+`TIRE_WALL` is the tyre thickness and `TIRE_STRETCH` is how much smaller the
+tyre bore is than the rim seat; raise it if the tyre slips on the rim, lower it
+if the tyre is hard to fit.
+
+**Plate thickness.** Set `PLATE_T`. The frame gets wider by twice the change and
+the wheels move out with it. The screws must follow: at 6 mm use M3x10 motor
+screws (`MOTOR_SCREW_LENGTH=10`), at 4 mm use M3x8 shelf screws
+(`SHELF_SCREW_LENGTH=8`). The build fails with a message naming the screw until
+you do.
+
+**Holes too tight.** Set `PRINT_HOLE_COMP`, for example to `0.2`. It is added to
+the diameter of every printed screw hole, to the nut pockets, to the wheel's
+shaft bore and to the switch and jack cut-outs. For one kind of hole only, change `M3_CLEAR_D` (plates and flanges),
+`M3_CLOSE_D` (wheel clamp, PCB spacers), `NUT_POCKET_AF` (nut pockets) or
+`BORE_D` and `BORE_FLAT` (wheel bore).
+
+**Other board or battery.** `PCB_HOLE_DX` and `PCB_HOLE_DY` set the hole pattern
+in the electronics shelf. `BATT_L`, `BATT_W` and `BATT_H` set the battery used
+for the checks, and `SHELF_BATT_Z` moves the battery shelf.

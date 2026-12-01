@@ -1,0 +1,6 @@
+# CAD + checks + renders for hardware/cad/build.py (tested with Python 3.12)
+cadquery==2.8.0      # brings cadquery-ocp (OpenCascade) and vtk
+trimesh==5.2.2       # STL checks
+numpy
+scipy                # trimesh needs it to count bodies
+pillow               # labels on the renders

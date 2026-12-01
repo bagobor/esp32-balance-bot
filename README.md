@@ -1,0 +1,108 @@
+# ESP32 balance bot
+
+A two-wheeled self-balancing robot you can print, build in an evening and
+drive from your phone. An ESP32-S3 reads an MPU6050 and drives two NEMA 17
+stepper motors through ordinary step/direction drivers.
+
+<p>
+  <img src="docs/img/assembly.png" alt="The robot: two side plates, three shelves, two printed wheels" width="56%">
+  <img src="docs/img/remote.png" alt="The phone remote: tilt gauge, joystick, stop button" width="24%">
+</p>
+
+The repository holds everything:
+
+| | |
+|---|---|
+| [Parts list](hardware/BOM.md) | what to buy and what to print |
+| [3D models](hardware/stl) | seven printable parts, no supports, fit a 180 mm bed; [STEP](hardware/step) and the [CadQuery source](hardware/cad) included |
+| [Assembly guide](docs/assembly.md) | five illustrated steps |
+| [Wiring](docs/wiring.md) | pin table, driver settings, power |
+| [Firmware](docs/firmware.md) | flashing, first start, safety behaviour |
+| [Remote control](remote/index.html) | a web page served by the robot itself; nothing to install on the phone |
+| [Simulator](docs/simulator.md) | the robot's real control code balancing a physics model in the browser |
+| [Tuning](docs/tuning.md) | how the controller works and which number to change when |
+| [Protocol](docs/protocol.md) | drive the robot from your own code over a WebSocket |
+
+## What it does
+
+- Balances on the spot, holds its position against pushes, drives at up to
+  0.6 m/s and turns in place.
+- Opens its own WiFi network. Join it with a phone, open `192.168.4.1`,
+  and you get a joystick, a live tilt gauge, battery voltage and a big
+  Stop button. Keyboards and game controllers work too.
+- All gains are adjustable from the remote while it balances, and stored
+  on the robot.
+- Starts only when held upright, switches the motors off when it falls,
+  stops driving when the remote goes quiet, and protects the battery.
+
+## Try it before building
+
+![The simulator](docs/img/simulator.png)
+
+The simulator runs the same controller source as the firmware, compiled to
+WebAssembly, against a model of this robot: its masses, the stepper
+motors' torque limit, sensor noise. Drive it, shove it, weaken the motors,
+change the gains, and copy the ones you like to the real robot.
+
+```bash
+python3 -m http.server 8730
+```
+
+then open `http://localhost:8730/simulator/` (and `/remote/` for a demo of
+the remote). When this repository is public, the Pages workflow also
+publishes both at `https://bagobor.github.io/esp32-balance-bot/`.
+
+## Build one
+
+1. Order the parts and print the models: [hardware/BOM.md](hardware/BOM.md)
+2. Solder the board: [docs/wiring.md](docs/wiring.md)
+3. Put it together: [docs/assembly.md](docs/assembly.md)
+4. Flash and start it: [docs/firmware.md](docs/firmware.md)
+
+```bash
+cd firmware
+pio run -t upload
+```
+
+## How it is organised
+
+```
+core/        the balance controller, plain C++ with no ESP32 code in it
+  src/         controller, tilt filter, parameter table
+  sim/         physics model of the robot
+  tests/       tests that run the controller against the model
+  wasm/        builds both into simulator/balance_core.wasm
+firmware/    PlatformIO project: sensors, step pulses, WiFi, the control loop
+remote/      the remote-control page (one HTML file, packed into the firmware)
+simulator/   the browser simulator
+hardware/    parts list, STL and STEP files, CadQuery source
+docs/        guides and pictures
+```
+
+One controller, three places: `core/` is linked into the firmware, into the
+host tests and into the simulator, so what you tune in the browser is what
+runs on the robot.
+
+```bash
+cmake -S core -B core/build && cmake --build core/build && ctest --test-dir core/build
+```
+
+## Status
+
+The firmware builds, the controller passes its tests against the physics
+model, and the printed parts pass the CAD checks (watertight, no
+collisions, screw lengths). The design has **not yet been built and driven
+as hardware**: the default gains come from the simulator and the parts
+have not been test-printed. Expect to trim a gain or a hole size on the
+first build, and please open an issue with what you find.
+
+## Safety
+
+A 3S LiPo can deliver enough current to start a fire. Fit the fuse, never
+leave a charging battery unattended, and keep the low-voltage cut-off
+enabled. The robot is light, but it moves on its own: first tests belong
+on the floor, away from stairs and table edges.
+
+## License
+
+[MIT](LICENSE)
