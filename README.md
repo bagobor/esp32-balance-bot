@@ -47,12 +47,14 @@ motors' torque limit, sensor noise. Drive it, shove it, weaken the motors,
 change the gains, and copy the ones you like to the real robot.
 
 ```bash
-python3 -m http.server 8730
+python3 tools/serve.py
 ```
 
-then open `http://localhost:8730/simulator/` (and `/remote/` for a demo of
-the remote). When this repository is public, the Pages workflow also
-publishes both at `https://bagobor.github.io/esp32-balance-bot/`.
+then open `http://localhost:8730/simulator/`. Open `/remote/` in a second
+window, or on a phone in the same WiFi network, and the remote drives the
+simulated robot ([how](docs/simulator.md#drive-it-with-the-remote)). When
+this repository is public, the Pages workflow also publishes the simulator
+and a demo of the remote at `https://bagobor.github.io/esp32-balance-bot/`.
 
 ## Build one
 
@@ -78,6 +80,7 @@ firmware/    PlatformIO project: sensors, step pulses, WiFi, the control loop
 remote/      the remote-control page (one HTML file, packed into the firmware)
 simulator/   the browser simulator
 hardware/    parts list, STL and STEP files, CadQuery source
+tools/       serve.py: local server that connects the simulator and the remote
 docs/        guides and pictures
 ```
 

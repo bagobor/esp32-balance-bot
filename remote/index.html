@@ -325,7 +325,7 @@ setInterval(() => {
 }, 100);
 
 // --------------------------------------------------------------------- link
-let socket = null, up = false, lastMessage = 0, demo = null;
+let socket = null, up = false, lastMessage = 0, demo = null, simulator = false;
 // The robot serves this page at "/" and redirects every other path there, so
 // any other location (a file, this repository on a web server) means no robot.
 const isRobot = location.protocol === 'http:' && location.pathname === '/' &&
@@ -339,7 +339,7 @@ function send(text) {
 function setLink(isUp) {
   up = isUp;
   $('link').dataset.up = isUp ? 1 : 0;
-  $('link').textContent = demo ? 'Demo, no robot' : isUp ? 'Connected' : 'No link';
+  $('link').textContent = demo ? 'Demo, no robot' : simulator ? 'Driving the simulator' : isUp ? 'Connected' : 'No link';
   if (!isUp) setStatus('Connecting…', '');
 }
 
@@ -648,6 +648,7 @@ class DemoRobot {
     else if (verb === 'defaults') handle('{"t":"msg","text":"Defaults restored (demo)"}');
   }
   step(dt) {
+    if (demo !== this) return;   // the simulator has taken over
     this.t += dt;
     const want = this.armed && this.t - this.heard < 0.5 ? this.want : 0;
     const limit = this.p.accel_limit[0] * dt;
@@ -660,8 +661,43 @@ class DemoRobot {
   }
 }
 
+// ---------------------------------------------------------------- simulator
+// Served by the repository's tools/serve.py, this page drives the robot of a
+// simulator page that is open at the same time, on any device, and falls back
+// to the stand-in when there is none. The server says which with
+// {"t":"sim","on":0|1}; everything else is the robot's protocol.
+function linkSimulator(standIn) {
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+  const use = (on) => {
+    if (on === simulator && (on ? socket === ws : true)) return;
+    simulator = on;
+    socket = on ? ws : null;
+    demo = on ? null : standIn;
+    params.clear(); paramsDirty = true;   // the two have different parameter lists
+    lastMessage = performance.now();
+    setLink(true);
+    if (on) send('get'); else standIn.sendParams();
+    toast(on ? 'Driving the simulator' : 'Simulator closed. Back to the demo');
+  };
+  ws.onmessage = (e) => {
+    let m; try { m = JSON.parse(e.data); } catch (err) { return; }
+    if (m.t === 'sim') use(!!m.on);
+    else if (socket === ws) { lastMessage = performance.now(); handle(e.data); }
+  };
+  ws.onclose = () => { if (socket === ws) use(false); setTimeout(() => linkSimulator(standIn), 2000); };
+  ws.onerror = () => ws.close();
+}
+
 if (isRobot) connect();
-else { demo = new DemoRobot(); setLink(true); }
+else {
+  demo = new DemoRobot(); setLink(true);
+  const standIn = demo;
+  // Only tools/serve.py answers /link. Anywhere else this stays the demo.
+  const findLink = (tries) => fetch('/link').then((r) => (r.ok ? r.json() : null))
+    .then((link) => { if (link && link.relay) linkSimulator(standIn); })
+    .catch(() => { if (tries > 0 && location.protocol.startsWith('http')) setTimeout(() => findLink(tries - 1), 3000); });
+  findLink(5);
+}
 </script>
 </body>
 </html>

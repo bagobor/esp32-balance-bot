@@ -62,6 +62,13 @@
   #panel .lede { color: var(--slate); margin-top: 6px; max-width: 46ch; }
   #panel h2 { font: 600 18px var(--display); margin: 22px 0 8px; padding-top: 12px; border-top: 1.5px solid var(--ink); }
 
+  #remote-link p { color: var(--slate); max-width: 46ch; }
+  #remote-link a { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+  #remote-state { margin-top: 6px; font-weight: 600; }
+  #remote-state::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--ink); margin-right: 7px; }
+  #remote-state[data-on="1"] { color: var(--go); }
+  #remote-state[data-on="1"]::before { background: var(--go); border-color: var(--go); }
+
   .readouts { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 16px; border-top: 1.5px solid var(--ink); }
   .readouts div { padding: 8px 0 6px; border-bottom: 1px solid var(--line); }
   .readouts b { display: block; font: 600 28px/1 var(--display); font-variant-numeric: tabular-nums; }
@@ -141,6 +148,12 @@
       <div><b><span id="tilt">0.0</span><small>°</small></b><span>Tilt</span></div>
       <div><b><span id="speed">0.00</span><small>m/s</small></b><span>Speed</span></div>
       <div><b><span id="travel">0.0</span><small>m</small></b><span>Travelled</span></div>
+    </div>
+
+    <div id="remote-link" hidden>
+      <h2>Drive it with the remote</h2>
+      <p>Open <a id="remote-url" href="../remote/">the remote</a> on a phone in the same WiFi network, or in another window. It drives this robot the way it would drive the real one.</p>
+      <p id="remote-state" role="status">No remote connected</p>
     </div>
 
     <h2>Disturb it</h2>

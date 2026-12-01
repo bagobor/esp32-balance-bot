@@ -88,6 +88,12 @@ ws.onmessage = (e) => console.log(e.data);
 ws.onopen = () => setInterval(() => ws.send('d,0.3,0'), 100);  // creep forward
 ```
 
+No robot yet? `python3 tools/serve.py` offers the same socket at
+`ws://localhost:8730/ws`, with the [simulator](simulator.md#drive-it-with-the-remote)
+on the other end. It asks for no key, `save` and `cal` only answer with a
+message, and it adds one message of its own, `{"t":"sim","on":1}`, which
+says whether a simulator page is open.
+
 ## Robot to client
 
 JSON, one object per frame. `t` tells the kind.

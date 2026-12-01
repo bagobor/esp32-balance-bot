@@ -10,7 +10,7 @@ const $ = (id) => document.getElementById(id);
 // Indices into the array returned by bb_state() (see core/wasm/api.cpp).
 const S = {
   time: 0, pitch: 1, pitchRate: 2, x: 3, y: 4, yaw: 5, wheelLeft: 6, wheelRight: 7,
-  stalled: 10, effort: 11, sensedPitch: 12, targetPitch: 13, speedTarget: 15, state: 16,
+  stalled: 10, effort: 11, sensedPitch: 12, targetPitch: 13, sensedSpeed: 14, speedTarget: 15, state: 16,
   speed: 17, armed: 18,
 };
 const DEG = 180 / Math.PI;
@@ -80,6 +80,8 @@ function addSlider(parent, { id, label, unit = '', hint = '', min, max, value, d
   undo.addEventListener('click', () => { input.value = def; show(def); onInput(def); });
   undo.setAttribute('aria-label', `Reset ${label}`);
   parent.appendChild(box);
+  // Shows a value that was changed from elsewhere (the remote).
+  return (v) => { input.value = v; show(v); };
 }
 
 const CONTROLLER_GROUPS = [
@@ -123,14 +125,15 @@ const LINKED = ['wheel_radius', 'track_width'];
 function buildPanel(parent, table, groups, prefix, extra) {
   const byName = new Map(table.map((p) => [p.name, p]));
   const listed = new Set();
+  const sliders = new Map();   // name -> function that shows a new value
   const add = (into, name, label, unit, hint) => {
     const p = byName.get(name);
     if (!p) return;
     listed.add(name);
-    addSlider(into, {
+    sliders.set(name, addSlider(into, {
       id: `${prefix}-${name}`, label, unit, hint, min: p.min, max: p.max, value: p.get(), def: p.def,
       onInput: (v) => { p.set(v); if (extra) extra(name, v); },
-    });
+    }));
   };
   for (const [title, items] of groups) {
     const h = document.createElement('h3');
@@ -145,7 +148,7 @@ function buildPanel(parent, table, groups, prefix, extra) {
     for (const p of rest) add(d, p.name, p.name.replace(/_/g, ' '), '', '');
     parent.appendChild(d);
   }
-  return parent;
+  return sliders;
 }
 
 // --------------------------------------------------------------------- plots
@@ -325,7 +328,18 @@ async function main() {
   orbitControls($('view'), scene.camera);
 
   // --- panels
-  buildPanel($('controller'), controller, CONTROLLER_GROUPS, 'c');
+  // --- the remote
+  // Served by tools/serve.py, this page is "the robot" for the remote-control
+  // page: the server passes on what a remote sends, in the robot's own
+  // protocol (docs/protocol.md), and takes telemetry back.
+  const remote = { socket: null, count: 0, throttle: 0, steer: 0, heard: -1e9, told: 0, down: false };
+  const tidy = (v, digits = 6) => +v.toPrecision(digits);
+  const say = (message) => {
+    if (remote.count && remote.socket && remote.socket.readyState === 1) remote.socket.send(JSON.stringify(message));
+  };
+  const sayParam = (p) => say({ t: 'par', n: p.name, v: tidy(p.get()), lo: tidy(p.min), hi: tidy(p.max) });
+
+  const controllerSliders = buildPanel($('controller'), controller, CONTROLLER_GROUPS, 'c', (name) => sayParam(controllerParam(name)));
   buildPanel($('robot'), robot, ROBOT_GROUPS, 'r', (name, v) => {
     if (LINKED.includes(name)) controllerParam(name).set(v);
   });
@@ -345,6 +359,46 @@ async function main() {
   let timeScale = 1, lift = null, distance = 0, lastXY = [0, 0], peakEffort = 0, wasStalled = false;
   const samples = [];
   const WINDOW = 10;
+
+  function hear(text) {
+    const [verb, a, b] = text.trim().split(',');
+    if (verb === 'remotes') {
+      const n = parseInt(a, 10) || 0;   // -1: another simulator window is the one being driven
+      remote.count = Math.max(0, n);
+      $('remote-state').textContent = n < 0 ? 'The remote drives another simulator window. Click here to drive this one' : n === 0 ? 'No remote connected' : n === 1 ? 'A remote is connected' : `${n} remotes are connected`;
+      $('remote-state').dataset.on = remote.count ? 1 : 0;
+    } else if (verb === 'd') {
+      const throttle = parseFloat(a), steer = parseFloat(b);
+      if (!Number.isFinite(throttle) || !Number.isFinite(steer)) return;
+      remote.throttle = Math.max(-1, Math.min(1, throttle));
+      remote.steer = Math.max(-1, Math.min(1, steer));
+      remote.heard = performance.now();
+    } else if (verb === 'arm') {
+      const on = parseInt(a, 10) ? 1 : 0;
+      core.bb_arm(on);
+      if (on && Math.abs(st[S.pitch]) > 0.5) actions.stand();   // see report()
+    } else if (verb === 'set') {
+      const p = controllerParam(a), v = parseFloat(b);
+      if (!p || !Number.isFinite(v)) return;
+      p.set(Math.max(p.min, Math.min(p.max, v)));
+      controllerSliders.get(a)?.(p.get());
+      sayParam(p);
+    } else if (verb === 'get') {
+      controller.forEach(sayParam);
+    } else if (verb === 'defaults') {
+      for (const p of controller) {
+        if (LINKED.includes(p.name)) continue;   // geometry stays the simulated robot's
+        p.set(p.def);
+        controllerSliders.get(p.name)?.(p.def);
+      }
+      controller.forEach(sayParam);
+      say({ t: 'msg', text: 'Defaults restored in the simulator' });
+    } else if (verb === 'save') {
+      say({ t: 'msg', text: 'The simulator keeps settings until its page is reloaded' });
+    } else if (verb === 'cal') {
+      say({ t: 'msg', text: 'The simulated gyro needs no calibration' });
+    }
+  }
 
   const actions = {
     push(sign) { core.bb_push(sign * pushForce, 0.1); scene.pushShown = 0.3; scene.pushSign = sign; },
@@ -424,6 +478,10 @@ async function main() {
     if (keys.size) {
       throttle = (keys.has('f') ? 1 : 0) - (keys.has('b') ? 1 : 0);
       steer = (keys.has('r') ? 1 : 0) - (keys.has('l') ? 1 : 0);
+    } else if (!padHeld && performance.now() - remote.heard < 500) {
+      // The remote drives while this page's own controls are idle. Like the
+      // robot, the simulator drops a command that is half a second old.
+      throttle = remote.throttle; steer = remote.steer;
     }
     core.bb_command(throttle, steer);
     if (lift) {
@@ -459,11 +517,76 @@ async function main() {
     return ['Waiting to be held upright', ''];
   }
 
-  let st = read(), lastFrame = performance.now(), shownStatus = '';
+  let st = read(), lastFrame = performance.now(), lastPaint = -1e9, shownStatus = '';
+
+  // Telemetry for the remote, ten times a second like the firmware.
+  function report() {
+    const now = performance.now();
+    if (!remote.count) return;
+    // Nobody holding a phone can reach in and pick the robot up, so the
+    // simulator does it when the remote asks to drive or to start.
+    const down = !!st[S.armed] && st[S.state] !== 1 && Math.abs(st[S.pitch]) > 0.5 && !lift;
+    if (down && !remote.down) say({ t: 'msg', text: 'Fallen over. Move the stick to stand it up' });
+    remote.down = down;
+    if (down && now - remote.heard < 500 && Math.max(Math.abs(remote.throttle), Math.abs(remote.steer)) > 0.3) actions.stand();
+    if (now - remote.told < 100) return;
+    remote.told = now;
+    say({
+      t: 'tel', st: st[S.state], arm: st[S.armed] ? 1 : 0, flt: 0,
+      pitch: tidy(st[S.sensedPitch] * DEG, 4), tgt: tidy(st[S.targetPitch] * DEG, 4),
+      spd: tidy(st[S.sensedSpeed], 3), spt: tidy(st[S.speedTarget], 3),
+      dist: tidy((st[S.wheelLeft] + st[S.wheelRight]) / 2 * controllerParam('wheel_radius').get(), 5),
+      bat: 11.6, hz: Math.round(core.bb_loop_hz()),
+    });
+  }
+
+  function linkRemote(link) {
+    const address = link.addresses && link.addresses[0];
+    const url = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && address
+      ? `http://${address}:${link.port}/remote/` : new URL('../remote/', location.href).href;
+    $('remote-url').href = url;
+    $('remote-url').textContent = url.replace(/^https?:\/\//, '');
+    $('remote-link').hidden = false;
+    const connect = () => {
+      const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/sim`);
+      remote.socket = socket;
+      socket.onmessage = (e) => {
+        hear(String(e.data));
+        // A page that is not on screen gets no animation frames. Messages still
+        // arrive (a remote sends twenty a second), so they keep the simulation
+        // going.
+        if (document.hidden || performance.now() - lastPaint > 150) {
+          const now = performance.now(), dt = Math.min(0.05, (now - lastFrame) / 1000);
+          if (dt < 0.01) return;
+          lastFrame = now;
+          if (timeScale > 0) st = advance(dt * timeScale);
+          report();
+        }
+      };
+      // With several simulator windows open, the remote drives the one on
+      // screen: a window that is being drawn says so when it connects.
+      socket.onopen = () => setTimeout(() => { if (performance.now() - lastPaint < 300) claim(); }, 300);
+      socket.onclose = () => { hear('remotes,0'); setTimeout(connect, 2000); };
+      socket.onerror = () => socket.close();
+    };
+    const claim = () => { if (remote.socket && remote.socket.readyState === 1) remote.socket.send('front'); };
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) claim(); });
+    window.addEventListener('focus', claim);
+    $('remote-state').addEventListener('click', claim);
+    connect();
+  }
+  // Only tools/serve.py answers /link. Anywhere else the page works alone.
+  const findLink = (tries) => fetch('/link').then((r) => (r.ok ? r.json() : null))
+    .then((link) => { if (link && link.relay) linkRemote(link); })
+    .catch(() => { if (tries > 0 && location.protocol.startsWith('http')) setTimeout(() => findLink(tries - 1), 3000); });
+  findLink(5);
+
   function frame(now) {
     const dt = Math.min(0.05, (now - lastFrame) / 1000);
     lastFrame = now;
+    lastPaint = performance.now();
     if (timeScale > 0 && dt > 0) st = advance(dt * timeScale);
+    report();
     scene.draw(st, {
       wheelRadius: robotParam('wheel_radius').get(), trackWidth: robotParam('track_width').get(),
       pushHeight: robotParam('push_height').get(),

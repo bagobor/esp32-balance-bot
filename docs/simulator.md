@@ -12,11 +12,35 @@ It is three static files and needs no build step, but browsers refuse to
 load WebAssembly from `file://`, so serve the folder:
 
 ```bash
-python3 -m http.server 8730
+python3 tools/serve.py
 ```
 
-then open `http://localhost:8730/simulator/`. The same server shows a demo
-of the remote at `/remote/`.
+then open `http://localhost:8730/simulator/`. Any static file server shows
+the simulator as well (`python3 -m http.server 8730`); this one also
+connects it to the remote.
+
+## Drive it with the remote
+
+With `tools/serve.py` running, the remote at `/remote/` drives the robot in
+the simulator the way it would drive the real one: stick, Stop and Start,
+the live gauges, the Tuning screen. Open it in a second window, or on a
+phone in the same WiFi network at the address the simulator page shows
+under "Drive it with the remote" (`http://<this computer>:8730/remote/`).
+
+- The remote's link label reads "Driving the simulator". When no simulator
+  page is open it reads "Demo, no robot" and drives its built-in stand-in.
+- Settings changed on either page show up on the other.
+- Nobody can reach into the screen to pick the robot up, so after a fall
+  the simulator stands it up when you move the remote's stick or press
+  Start.
+- With several simulator windows open, the remote drives the one you
+  looked at last. The others say so, and a click on that line takes over.
+- The simulator keeps running while its window is covered or in the
+  background, as long as a remote is connected.
+
+The server listens on your whole local network so that a phone can reach
+it, has no password, and serves the `simulator/` and `remote/` folders
+only. `python3 tools/serve.py --bind 127.0.0.1` keeps it to this computer.
 
 ## Using it
 
