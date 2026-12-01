@@ -179,8 +179,12 @@ void printStatus() {
                 g_sample.accel_fwd, g_sample.accel_up, g_sample.gyro_pitch, g_sample.gyro_yaw);
   Serial.printf("battery %.2f V, loop %.0f Hz, remotes connected %d\n", g_battery, g_loop_hz,
                 net::clientCount());
-  Serial.printf("WiFi \"%s\"  http://%s  http://%s.local\n", net::accessPointName(),
-                WiFi.softAPIP().toString().c_str(), MDNS_NAME);
+  Serial.printf("WiFi \"%s\"  password %s  http://%s\n", net::accessPointName(), net::key(),
+                WiFi.softAPIP().toString().c_str());
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.printf("home network  http://%s  http://%s.local  (asks for the password above)\n",
+                  WiFi.localIP().toString().c_str(), MDNS_NAME);
+  }
 }
 
 void printHelp() {
@@ -192,6 +196,7 @@ void printHelp() {
   Serial.println("  get               list tuning parameters");
   Serial.println("  set <name> <v>    change a parameter");
   Serial.println("  save | defaults   store parameters in flash / restore defaults");
+  Serial.println("  newkey            make up a new WiFi password (used after a restart)");
 }
 
 void handleConsoleLine(char* line) {
@@ -203,6 +208,9 @@ void handleConsoleLine(char* line) {
     printStatus();
   } else if (strcmp(line, "test") == 0) {
     motorTest();
+  } else if (strcmp(line, "newkey") == 0) {
+    if (net::newKey()) Serial.println("New WiFi password stored. Restart the robot, then type status to see it.");
+    else Serial.println("The WiFi password is set by WIFI_AP_PASSWORD in secrets.h.");
   } else if (strcmp(line, "get") == 0) {
     for (size_t i = 0; i < balance::paramCount(); ++i) {
       Serial.printf("  %-18s %g\n", balance::paramField(i).name,

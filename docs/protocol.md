@@ -7,6 +7,21 @@ robot the same way. Several clients may be connected at once.
 
 Messages are short text frames.
 
+## Who is let in
+
+- Open the socket at the robot's IP address or its `.local` name. The robot
+  refuses (HTTP 401) a request whose `Host` is anything else, and a request
+  from a browser page that the robot did not serve itself (its `Origin`
+  must match the `Host`). Programs that are not browsers send no `Origin`
+  and are not affected.
+- A client on the robot's own WiFi network is listened to at once.
+- A client that comes in over the home network first gets
+  `{"t":"key","need":1}` and must answer `key,<password>` with the password
+  of the robot's WiFi network. The robot replies `{"t":"key","ok":1}` and
+  from then on behaves as below, or `{"t":"key","ok":0}`. Until then it
+  ignores commands and sends no telemetry. After a wrong key, every key is
+  refused for one second.
+
 ## Client to robot
 
 Comma-separated, one command per frame.
@@ -21,7 +36,8 @@ Comma-separated, one command per frame.
 | `defaults` | Go back to the built-in parameters (not stored until `save`). |
 | `cal` | Measure the gyro offset again. The robot must be lying still with the motors off. |
 
-Example, from a browser console on a computer connected to the robot's WiFi:
+Example, from the browser console of the remote page (`http://192.168.4.1`)
+on a computer connected to the robot's WiFi:
 
 ```js
 const ws = new WebSocket('ws://192.168.4.1/ws');

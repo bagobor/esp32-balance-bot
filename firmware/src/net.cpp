@@ -2,7 +2,10 @@
 
 #include <ESPAsyncWebServer.h>
 #include <ESPmDNS.h>
+#include <Preferences.h>
 #include <WiFi.h>
+#include <atomic>
+#include <esp_random.h>
 
 #include "balance_core.h"
 #include "config.h"
@@ -10,6 +13,11 @@
 
 #if __has_include("secrets.h")
 #include "secrets.h"
+#endif
+
+#ifdef WIFI_AP_PASSWORD
+static_assert(sizeof(WIFI_AP_PASSWORD) - 1 >= 8 && sizeof(WIFI_AP_PASSWORD) - 1 <= 63,
+              "WIFI_AP_PASSWORD must be 8 to 63 characters long");
 #endif
 
 namespace net {
@@ -21,26 +29,171 @@ AsyncWebSocket g_socket("/ws");
 QueueHandle_t g_queue = nullptr;
 char g_ap_name[40];
 
+// The robot's key: the password of its access point, and what a remote that
+// arrives over the home network has to send before it is listened to.
+char g_key[64];
+const char* kKeyNamespace = "balance-net";
+const char* kKeyName = "key";
+
+void makeKey(char* out, size_t length) {
+  // No i, l, o, 0 or 1: the key is read off a screen and typed on a phone.
+  static const char kAlphabet[] = "abcdefghjkmnpqrstuvwxyz23456789";
+  const uint32_t count = sizeof(kAlphabet) - 1;
+  for (size_t i = 0; i < length;) {
+    const uint32_t r = esp_random() & 31;
+    if (r < count) out[i++] = kAlphabet[r];  // skip values that would bias the choice
+  }
+  out[length] = '\0';
+}
+
+// Call with the radio on: esp_random() is only truly random then.
+void loadKey(bool make_new) {
+#ifdef WIFI_AP_PASSWORD
+  strlcpy(g_key, WIFI_AP_PASSWORD, sizeof(g_key));
+#else
+  Preferences prefs;
+  prefs.begin(kKeyNamespace, false);
+  String stored = prefs.isKey(kKeyName) ? prefs.getString(kKeyName, "") : String();
+  if (make_new || stored.length() < 8 || stored.length() >= sizeof(g_key)) {
+    char fresh[11];
+    makeKey(fresh, sizeof(fresh) - 1);
+    prefs.putString(kKeyName, fresh);
+    stored = fresh;
+  }
+  prefs.end();
+  if (!make_new) strlcpy(g_key, stored.c_str(), sizeof(g_key));
+#endif
+}
+
+// Remotes that are listened to and receive telemetry, by socket client id.
+// Written by the web server task, read by the control loop.
+const size_t kMaxRemotes = 8;
+std::atomic<uint32_t> g_remotes[kMaxRemotes];
+
+bool isRemote(uint32_t id) {
+  for (const auto& slot : g_remotes) {
+    if (slot.load() == id) return true;
+  }
+  return false;
+}
+
+void addRemote(uint32_t id) {
+  if (isRemote(id)) return;
+  for (auto& slot : g_remotes) {
+    uint32_t empty = 0;
+    if (slot.compare_exchange_strong(empty, id)) return;
+  }
+}
+
+void removeRemote(uint32_t id) {
+  for (auto& slot : g_remotes) {
+    uint32_t expected = id;
+    slot.compare_exchange_strong(expected, 0);
+  }
+}
+
 void enqueue(const Command& cmd) {
   if (g_queue) xQueueSend(g_queue, &cmd, 0);  // dropped if the queue is full
+}
+
+void welcome(uint32_t id) {
+  addRemote(id);
+  // A new remote needs the current parameter values.
+  Command cmd = {Command::Get, 0, 0.0f, 0.0f};
+  enqueue(cmd);
+}
+
+// A phone that joined the robot's own network has already proved it knows
+// the key. Both ends are checked: a computer on the home network can reach
+// the access point's address through the robot, but not from an address
+// inside the access point's network.
+bool cameThroughAccessPoint(AsyncWebSocketClient* client) {
+  const IPAddress ap = WiFi.softAPIP();
+  const IPAddress mask = WiFi.softAPSubnetMask();
+  const IPAddress remote = client->remoteIP();
+  if (client->client()->localIP() != ap) return false;
+  return (static_cast<uint32_t>(remote) & static_cast<uint32_t>(mask)) ==
+         (static_cast<uint32_t>(ap) & static_cast<uint32_t>(mask));
+}
+
+bool sameText(const char* a, const char* b) {
+  const size_t la = strlen(a), lb = strlen(b);
+  uint8_t diff = la == lb ? 0 : 1;
+  for (size_t i = 0; i < lb; ++i) diff |= static_cast<uint8_t>(a[la ? i % la : 0] ^ b[i]);
+  return diff == 0;
+}
+
+void checkKey(AsyncWebSocketClient* client, char* key) {
+  static uint32_t last_wrong_ms = 0;
+  static bool had_wrong = false;
+  if (isRemote(client->id())) return;
+  for (size_t n = strlen(key); n > 0 && isspace(static_cast<unsigned char>(key[n - 1])); --n) {
+    key[n - 1] = '\0';
+  }
+  // One guess a second for everyone together, so the key cannot be found by
+  // trying.
+  const uint32_t now = millis();
+  const bool too_soon = had_wrong && now - last_wrong_ms < 1000;
+  if (!too_soon && sameText(key, g_key)) {
+    client->text("{\"t\":\"key\",\"ok\":1}");
+    welcome(client->id());
+    return;
+  }
+  had_wrong = true;
+  last_wrong_ms = now;
+  client->text("{\"t\":\"key\",\"ok\":0}");
+}
+
+// Any web page may open a WebSocket to any address, so without this check a
+// page on the internet could drive a robot on its visitor's network. Such a
+// request names the foreign page as its Origin, or (when the page's own name
+// was pointed at the robot) asks for a Host that is not the robot.
+bool isOwnHost(String host) {
+  const int colon = host.lastIndexOf(':');
+  if (colon > 0) host.remove(colon);
+  if (host == WiFi.softAPIP().toString()) return true;
+  if (WiFi.status() == WL_CONNECTED && host == WiFi.localIP().toString()) return true;
+  String name = MDNS_NAME ".local";
+  name.toLowerCase();
+  return host == name;
+}
+
+bool acceptSocket(AsyncWebServerRequest* request) {
+  String host = request->host();
+  host.toLowerCase();
+  if (!isOwnHost(host)) return false;
+  if (request->hasHeader("Origin")) {
+    String origin = request->getHeader("Origin")->value();
+    origin.toLowerCase();
+    if (origin != "http://" + host) return false;
+  }
+  return true;
 }
 
 void onSocketEvent(AsyncWebSocket*, AsyncWebSocketClient* client, AwsEventType type, void* arg,
                    uint8_t* data, size_t len) {
   if (type == WS_EVT_CONNECT) {
-    // A new remote needs the current parameter values.
-    Command cmd = {Command::Get, 0, 0.0f, 0.0f};
-    enqueue(cmd);
+    if (cameThroughAccessPoint(client)) welcome(client->id());
+    else client->text("{\"t\":\"key\",\"need\":1}");
+    return;
+  }
+  if (type == WS_EVT_DISCONNECT) {
+    removeRemote(client->id());
     return;
   }
   if (type != WS_EVT_DATA) return;
   const AwsFrameInfo* info = static_cast<const AwsFrameInfo*>(arg);
   // Every message of the protocol fits in one short text frame.
   if (!info->final || info->index != 0 || info->len != len || info->opcode != WS_TEXT) return;
-  char text[64];
+  char text[96];
   if (len >= sizeof(text)) return;
   memcpy(text, data, len);
   text[len] = '\0';
+  if (strncmp(text, "key,", 4) == 0) {
+    checkKey(client, text + 4);
+    return;
+  }
+  if (!isRemote(client->id())) return;
   Command cmd;
   if (parse(text, cmd)) enqueue(cmd);
 }
@@ -118,7 +271,8 @@ void begin() {
   uint8_t mac[6];
   WiFi.softAPmacAddress(mac);
   snprintf(g_ap_name, sizeof(g_ap_name), "%s-%02X%02X", WIFI_AP_NAME, mac[4], mac[5]);
-  WiFi.softAP(g_ap_name, WIFI_AP_PASSWORD);
+  loadKey(false);
+  WiFi.softAP(g_ap_name, g_key);
 
 #ifdef WIFI_STA_SSID
   WiFi.setSleep(false);  // lower latency
@@ -127,6 +281,7 @@ void begin() {
 
   if (MDNS.begin(MDNS_NAME)) MDNS.addService("http", "tcp", 80);
 
+  g_socket.handleHandshake(acceptSocket);
   g_socket.onEvent(onSocketEvent);
   g_server.addHandler(&g_socket);
   g_server.on("/", HTTP_GET, sendPage);
@@ -138,13 +293,31 @@ void begin() {
 bool poll(Command& out) { return g_queue && xQueueReceive(g_queue, &out, 0) == pdTRUE; }
 
 void broadcast(const char* text) {
-  if (g_socket.count() > 0) g_socket.textAll(text);
+  for (const auto& slot : g_remotes) {
+    const uint32_t id = slot.load();
+    if (id != 0) g_socket.text(id, text);
+  }
 }
 
 void tick() { g_socket.cleanupClients(4); }
 
-int clientCount() { return static_cast<int>(g_socket.count()); }
+int clientCount() {
+  int count = 0;
+  for (const auto& slot : g_remotes) count += slot.load() != 0 ? 1 : 0;
+  return count;
+}
 
 const char* accessPointName() { return g_ap_name; }
+
+const char* key() { return g_key; }
+
+bool newKey() {
+#ifdef WIFI_AP_PASSWORD
+  return false;
+#else
+  loadKey(true);
+  return true;
+#endif
+}
 
 }  // namespace net

@@ -140,6 +140,26 @@
   .param input { width: 100%; accent-color: var(--ink); height: 28px; margin: 0; }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 10px; border-top: 1.5px solid var(--ink); max-width: 560px; width: 100%; margin: 0 auto; }
   .actions .primary { background: var(--ink); color: var(--sheet); flex: 1; }
+
+  /* --- key sheet: shown when the robot is reached over the home network --- */
+  #key {
+    position: fixed; inset: 0; background: var(--film); display: none; align-items: center; justify-content: center;
+    padding: 16px; -webkit-user-select: text; user-select: text;
+  }
+  #key.open { display: flex; }
+  #key form { width: 100%; max-width: 380px; display: grid; gap: 12px; }
+  #key h2 { font: 600 22px var(--display); margin: 0; padding-bottom: 8px; border-bottom: 1.5px solid var(--ink); }
+  #key p { margin: 0; color: var(--slate); max-width: 44ch; }
+  #key-error { color: var(--stop); font-weight: 600; min-height: 1.3em; }
+  #key label { font-weight: 600; }
+  #key input {
+    width: 100%; margin-top: 4px; padding: 12px; border: 1.5px solid var(--ink); border-radius: 4px; background: var(--sheet);
+    font: 600 20px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .08em; color: var(--ink);
+  }
+  #key button {
+    border: 1.5px solid var(--ink); border-radius: 4px; padding: 14px 12px; font: 700 19px/1 var(--display);
+    background: var(--ink); color: var(--sheet);
+  }
   #no-params { color: var(--slate); padding: 24px 0; }
 
   @media (orientation: landscape) and (max-height: 520px) {
@@ -213,6 +233,18 @@
     <button id="calibrate">Calibrate gyro</button>
     <button id="defaults">Restore defaults</button>
   </div>
+</div>
+
+<div id="key" role="dialog" aria-modal="true" aria-labelledby="key-title">
+  <form id="key-form">
+    <h2 id="key-title">This robot asks for its key</h2>
+    <p>You reached it over your home network. The key is the password of the robot's own WiFi network; the robot shows it when you type <b>status</b> in its serial console.</p>
+    <label>Key
+      <input id="key-input" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+    </label>
+    <div id="key-error" role="alert"></div>
+    <button type="submit">Unlock</button>
+  </form>
 </div>
 
 <script>
@@ -311,18 +343,65 @@ function setLink(isUp) {
   if (!isUp) setStatus('Connecting…', '');
 }
 
+// The robot only answers at its IP address or its .local name. Under any
+// other name (one the router made up, say) it turns the socket down.
+let refusals = 0;
 function connect() {
   socket = new WebSocket(`ws://${location.host}/ws`);
-  socket.onopen = () => { lastMessage = performance.now(); setLink(true); };
+  socket.onopen = () => { refusals = 0; lastMessage = performance.now(); setLink(true); };
   socket.onmessage = (e) => { lastMessage = performance.now(); handle(e.data); };
-  socket.onclose = () => { setLink(false); setTimeout(connect, 800); };
+  socket.onclose = () => {
+    locked = false;
+    setLink(false);
+    if (++refusals === 3 && !/^[\d.]+$|\.local$/.test(location.hostname)) {
+      toast('No answer at this address. Open the robot by its IP address or its .local name.');
+    }
+    setTimeout(connect, 800);
+  };
   socket.onerror = () => socket.close();
 }
 // A link that stays "open" but has gone silent (robot switched off, out of
-// range) is reported as lost after two seconds.
+// range) is reported as lost after two seconds. A robot waiting for its key
+// is silent on purpose.
 setInterval(() => {
-  if (!demo && up && performance.now() - lastMessage > 2000) { setLink(false); try { socket.close(); } catch (e) {} }
+  if (!demo && up && !locked && performance.now() - lastMessage > 2000) { setLink(false); try { socket.close(); } catch (e) {} }
 }, 500);
+
+// ---------------------------------------------------------------------- key
+// Over the home network the robot wants its key before it listens. The key
+// is kept in this browser so it is asked for once.
+const KEY_STORE = 'balancebot-key';
+let locked = false, keySent = '';
+function storedKey() { try { return localStorage.getItem(KEY_STORE) || ''; } catch (e) { return ''; } }
+function sendKey(key) { keySent = key; send(`key,${key}`); }
+function askKey(problem) {
+  $('key-error').textContent = problem;
+  if (!$('key').classList.contains('open')) { releaseStick(); $('key').classList.add('open'); }
+  $('key-input').focus();
+  $('key-input').select();
+}
+function handleKey(m) {
+  if (m.need) {
+    locked = true;
+    setStatus('Locked', '');
+    if ($('key').classList.contains('open')) return;  // reconnected while the key is being typed
+    const key = storedKey();
+    if (key) sendKey(key); else askKey('');
+  } else if (m.ok) {
+    locked = false;
+    lastMessage = performance.now();
+    try { localStorage.setItem(KEY_STORE, keySent); } catch (e) {}
+    $('key').classList.remove('open');
+    $('key-input').value = '';
+  } else {
+    askKey('The robot did not accept that key. Wait a second and try again.');
+  }
+}
+$('key-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const key = $('key-input').value.trim();
+  if (key) { $('key-error').textContent = ''; sendKey(key); }
+});
 
 // ---------------------------------------------------------------- telemetry
 let armed = true;
@@ -355,6 +434,8 @@ function handle(data) {
     else { params.set(m.n, { v: m.v, lo: m.lo, hi: m.hi }); paramsDirty = true; }
   } else if (m.t === 'msg') {
     toast(m.text);
+  } else if (m.t === 'key') {
+    handleKey(m);
   }
 }
 setInterval(() => { if (paramsDirty) { paramsDirty = false; buildParams(); } }, 200);
@@ -394,6 +475,7 @@ window.addEventListener('blur', () => { keys.clear(); releaseStick(); });
 
 const KEYMAP = { ArrowUp: 'f', KeyW: 'f', ArrowDown: 'b', KeyS: 'b', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' };
 window.addEventListener('keydown', (e) => {
+  if ($('key').classList.contains('open')) return;  // typing the key
   if ($('tuning').classList.contains('open')) { if (e.code === 'Escape') closeTuning(); return; }
   if (e.code === 'Space') { e.preventDefault(); send('arm,0'); return; }
   if (KEYMAP[e.code]) { e.preventDefault(); keys.add(KEYMAP[e.code]); }

@@ -1,5 +1,9 @@
 // WiFi access point, the embedded remote-control page and its WebSocket.
 //
+// Who may drive: anyone who joined the robot's own network (they know its
+// password), and anyone on the home network who sends that same password as
+// a key. Web pages from elsewhere are turned away (docs/protocol.md).
+//
 // The web server runs in its own task, so nothing here touches the controller
 // directly: incoming messages are parsed into Commands and queued for the
 // control loop to pick up.
@@ -26,7 +30,7 @@ bool parse(char* text, Command& out);
 // Next queued command from the remote, if any.
 bool poll(Command& out);
 
-// Send a text message to every connected remote.
+// Send a text message to every remote that is allowed to drive.
 void broadcast(const char* text);
 
 // Housekeeping, call a few times per second.
@@ -34,5 +38,14 @@ void tick();
 
 int clientCount();
 const char* accessPointName();
+
+// The access point's password, which is also the key asked for on the home
+// network. Made up by the robot on its first start unless WIFI_AP_PASSWORD is
+// defined in secrets.h.
+const char* key();
+
+// Makes up a new key and stores it; it takes effect at the next restart.
+// False when the key is fixed by WIFI_AP_PASSWORD.
+bool newKey();
 
 }  // namespace net

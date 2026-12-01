@@ -43,9 +43,11 @@
 // ----------------------------------------------------------------- WiFi
 // The robot opens its own access point. The name gets the last four hex
 // digits of the chip's MAC address appended, e.g. "BalanceBot-3FA2".
+// Its password is made up by each robot on its first start and shown by the
+// serial console's "status" command. To choose your own, define
+// WIFI_AP_PASSWORD in include/secrets.h.
 #define WIFI_AP_NAME "BalanceBot"
-#define WIFI_AP_PASSWORD "balance123"  // at least 8 characters
-#define MDNS_NAME "balancebot"         // http://balancebot.local
+#define MDNS_NAME "balancebot"  // http://balancebot.local
 
 // ----------------------------------------------------------------- timing
 #define CONTROL_HZ 200

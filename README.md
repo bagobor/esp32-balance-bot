@@ -30,6 +30,8 @@ The repository holds everything:
 - Opens its own WiFi network. Join it with a phone, open `192.168.4.1`,
   and you get a joystick, a live tilt gauge, battery voltage and a big
   Stop button. Keyboards and game controllers work too.
+- Every robot makes up its own WiFi password, and other web pages cannot
+  take the controls ([who can drive it](docs/firmware.md#who-can-drive-it)).
 - All gains are adjustable from the remote while it balances, and stored
   on the robot.
 - Starts only when held upright, switches the motors off when it falls,

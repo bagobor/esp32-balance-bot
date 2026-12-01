@@ -35,7 +35,7 @@ All of them are in `src/config.h`:
 | `INVERT_LEFT_MOTOR`, `INVERT_RIGHT_MOTOR` | a wheel turns backwards in the `test` command |
 | `IMU_AXIS_FORWARD`, `IMU_AXIS_UP` | the IMU is not lying flat with X pointing forward |
 | `BATTERY_CELLS`, `BATTERY_DIVIDER` | you use another battery or other divider resistors |
-| `WIFI_AP_NAME`, `WIFI_AP_PASSWORD` | always worth changing the password |
+| `WIFI_AP_NAME` | the network name; each robot adds four characters of its own |
 | `STATUS_LED_PIN` | 48 on DevKitC-1 v1.0, 38 on v1.1, −1 for no LED |
 
 Gains and speed limits are not compiled in. They are changed while the
@@ -56,9 +56,11 @@ Do this with the robot lying on its back and the wheels free.
    smoothly. A wheel going backwards: flip its `INVERT_…` flag and flash
    again. A wheel that buzzes or stutters: check the coil pairs and the
    current limit.
-4. **WiFi.** Join the network `BalanceBot-XXXX` (password `balance123`
-   unless you changed it) with your phone and open `http://192.168.4.1`.
-   The remote shows the tilt gauge following the robot as you move it.
+4. **WiFi.** `status` also shows the robot's network name
+   (`BalanceBot-XXXX`) and its password. Each robot makes up its own
+   password the first time it starts, so write it on the robot. Join the
+   network with your phone and open `http://192.168.4.1`. The remote shows
+   the tilt gauge following the robot as you move it.
 5. **Balance.** Put the robot on the floor, hold it upright and still for
    half a second. The wheels take over; let go.
 
@@ -89,21 +91,41 @@ The robot always runs its own access point. To make it join your network as
 well (so your phone keeps its internet connection), copy
 `include/secrets.example.h` to `include/secrets.h`, fill in the network name
 and password, and flash again. The remote is then also reachable at
-`http://balancebot.local` or at the address printed in the serial console.
+`http://balancebot.local` or at the address `status` prints.
 `secrets.h` is ignored by git.
+
+## Who can drive it
+
+Anyone who can open the remote can start the motors, so the robot checks
+who is asking.
+
+- **Its own network** is protected by the password. Every robot has a
+  different one, made up on the first start and kept in flash. `status`
+  shows it and `newkey` makes up a new one (used after a restart). To pick
+  your own, define `WIFI_AP_PASSWORD` in `secrets.h`.
+- **Over your home network** the remote asks for the robot's key, which is
+  that same password. The browser remembers it, so you type it once per
+  device.
+- **Other web pages** cannot drive the robot from your browser: the robot
+  only accepts a connection from the page it served itself, opened at its
+  IP address or its `.local` name.
+
+The page and the commands travel unencrypted inside those networks. Do not
+forward the robot's port to the internet.
 
 ## Serial console
 
 | Command | Does |
 |---|---|
 | `help` | list the commands |
-| `status` | state, tilt, IMU readings, battery, loop rate |
+| `status` | state, tilt, IMU readings, battery, loop rate, WiFi name, password and addresses |
 | `test` | turn both wheels forward for 2 s (robot must be idle) |
 | `cal` | measure the gyro offset again (keep the robot still) |
 | `arm 1`, `arm 0` | allow / stop balancing |
 | `get` | list the tuning parameters |
 | `set <name> <value>` | change one |
 | `save`, `defaults` | store the parameters in flash / restore the built-in ones |
+| `newkey` | make up a new WiFi password; it is used after the next restart |
 
 ## How it is put together
 
@@ -112,7 +134,7 @@ and password, and flash again. The remote is then also reachable at
 | `src/main.cpp` | 200 Hz control loop, remote commands, battery, console, LED |
 | `src/steppers.cpp` | step pulses for both motors from a 40 kHz timer interrupt |
 | `src/imu.cpp` | MPU6050 over I2C, axis mapping, gyro calibration |
-| `src/net.cpp` | WiFi, web server, WebSocket |
+| `src/net.cpp` | WiFi, web server, WebSocket, who may drive |
 | `src/storage.cpp` | parameters in flash (NVS) |
 | [`core/`](../core) | the balance controller itself, shared with the tests and the simulator |
 
