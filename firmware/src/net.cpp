@@ -190,10 +190,12 @@ Strikes* strikesFor(uint32_t address, uint32_t now, bool create) {
   return unused;
 }
 
-// How long this address has to wait before its next answer is read.
-uint32_t waitMs(uint32_t address, uint32_t now) {
+// How long this address has to wait before its next answer is read. With
+// `own_only`, only the wait this address earned itself, not the shared one.
+uint32_t waitMs(uint32_t address, uint32_t now, bool own_only = false) {
   const Strikes* s = strikesFor(address, now, false);
   if (!s || !strikesLive(*s, now)) return 0;
+  if (own_only && s == &g_strikes[kStrikeSlots]) return 0;
   const uint32_t pause = 1000u << (s->count - 1);
   const uint32_t passed = now - s->last_ms;
   return passed < pause ? pause - passed : 0;
@@ -278,7 +280,12 @@ void checkAnswer(AsyncWebSocketClient* client, char* answer) {
   }
   const uint32_t now = millis();
   const uint32_t address = static_cast<uint32_t>(client->remoteIP());
-  if (static_cast<int32_t>(now - c->ready_ms) < 0) {  // too early: turned down unread
+  // Too early is turned down unread. The address's own wait is looked at
+  // again here: several connections opened at once would otherwise each get
+  // a guess before the first wrong answer counted. (The shared wait is only
+  // applied when the question is sent, or it could shut out a remote that has
+  // waited its turn.)
+  if (static_cast<int32_t>(now - c->ready_ms) < 0 || waitMs(address, now, true) > 0) {
     c->id = 0;
     client->text("{\"t\":\"key\",\"ok\":0,\"early\":1}");
     client->close();

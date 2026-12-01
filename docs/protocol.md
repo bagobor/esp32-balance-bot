@@ -47,7 +47,8 @@ client can keep it instead of the password.
 Each wrong answer makes the robot wait longer before it reads the next one
 from the same address: 1 s, 2 s, 4 s and so on up to 32 s, forgotten after
 ten minutes without a wrong answer or after a right one. An answer sent
-before `wait` has passed is not read; the robot replies
+before `wait` has passed, or while the address is waiting because of a
+wrong answer on another connection, is not read; the robot replies
 `{"t":"key","ok":0,"early":1}` and closes the connection. Other addresses
 are not held up. Only when more than eight addresses are answering wrongly
 do the rest share one wait, and a client with the right key is then delayed
