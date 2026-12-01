@@ -104,14 +104,18 @@ who is asking.
   shows it and `newkey` makes up a new one (used after a restart). To pick
   your own, define `WIFI_AP_PASSWORD` in `secrets.h`.
 - **Over your home network** the remote asks for the robot's key, which is
-  that same password. The browser remembers it, so you type it once per
-  device.
+  that same password. You type it once per device. The password itself is
+  not sent and not kept: the remote proves it knows it by signing a random
+  number from the robot, and the browser stores only a value derived from
+  the password that is of no use for joining the robot's network.
 - **Other web pages** cannot drive the robot from your browser: the robot
   only accepts a connection from the page it served itself, opened at its
   IP address or its `.local` name.
 
-The page and the commands travel unencrypted inside those networks. Do not
-forward the robot's port to the internet.
+The page and the commands travel unencrypted inside those networks, so
+this keeps out other people's devices and web pages, not someone who
+already controls your network. Do not forward the robot's port to the
+internet.
 
 ## Serial console
 

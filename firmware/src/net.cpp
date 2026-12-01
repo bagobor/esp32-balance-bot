@@ -6,6 +6,7 @@
 #include <WiFi.h>
 #include <atomic>
 #include <esp_random.h>
+#include <mbedtls/md.h>
 
 #include "balance_core.h"
 #include "config.h"
@@ -30,7 +31,8 @@ QueueHandle_t g_queue = nullptr;
 char g_ap_name[40];
 
 // The robot's key: the password of its access point, and what a remote that
-// arrives over the home network has to send before it is listened to.
+// arrives over the home network has to prove it knows before it is listened
+// to.
 char g_key[64];
 const char* kKeyNamespace = "balance-net";
 const char* kKeyName = "key";
@@ -116,6 +118,79 @@ bool cameThroughAccessPoint(AsyncWebSocketClient* client) {
          (static_cast<uint32_t>(ap) & static_cast<uint32_t>(mask));
 }
 
+// --------------------------------------------------- key on the home network
+// The password itself never travels. Robot and remote both stretch it into a
+// 32-byte remote key (PBKDF2-HMAC-SHA256, salted with the network name), the
+// robot sends a fresh random number with every connection, and the remote
+// answers with HMAC-SHA256(remote key, number). Listening in gives nothing
+// that works a second time, and what the browser keeps is not the WiFi
+// password.
+const int kKeyRounds = 4096;
+uint8_t g_remote_key[32];
+
+void deriveRemoteKey() {
+  const mbedtls_md_info_t* sha256 = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
+  mbedtls_md_context_t ctx;
+  mbedtls_md_init(&ctx);
+  mbedtls_md_setup(&ctx, sha256, 1);
+  mbedtls_md_hmac_starts(&ctx, reinterpret_cast<const uint8_t*>(g_key), strlen(g_key));
+
+  const uint8_t block_index[4] = {0, 0, 0, 1};
+  uint8_t u[32];
+  mbedtls_md_hmac_update(&ctx, reinterpret_cast<const uint8_t*>(g_ap_name), strlen(g_ap_name));
+  mbedtls_md_hmac_update(&ctx, block_index, sizeof(block_index));
+  mbedtls_md_hmac_finish(&ctx, u);
+  memcpy(g_remote_key, u, sizeof(u));
+  for (int round = 1; round < kKeyRounds; ++round) {
+    mbedtls_md_hmac_reset(&ctx);
+    mbedtls_md_hmac_update(&ctx, u, sizeof(u));
+    mbedtls_md_hmac_finish(&ctx, u);
+    for (size_t i = 0; i < sizeof(u); ++i) g_remote_key[i] ^= u[i];
+  }
+  mbedtls_md_free(&ctx);
+}
+
+// Connections that have been sent a number and have not answered yet. Only
+// the web server task touches this.
+struct Challenge {
+  uint32_t id;
+  char number[33];  // 16 random bytes as hex
+};
+Challenge g_challenges[kMaxRemotes];
+size_t g_next_challenge = 0;
+
+void toHex(const uint8_t* bytes, size_t count, char* out) {
+  static const char kDigits[] = "0123456789abcdef";
+  for (size_t i = 0; i < count; ++i) {
+    out[2 * i] = kDigits[bytes[i] >> 4];
+    out[2 * i + 1] = kDigits[bytes[i] & 15];
+  }
+  out[2 * count] = '\0';
+}
+
+Challenge* findChallenge(uint32_t id) {
+  for (auto& c : g_challenges) {
+    if (c.id == id) return &c;
+  }
+  return nullptr;
+}
+
+void challenge(AsyncWebSocketClient* client) {
+  Challenge* slot = findChallenge(0);
+  if (!slot) {  // all taken by connections that never answered: reuse the oldest
+    slot = &g_challenges[g_next_challenge];
+    g_next_challenge = (g_next_challenge + 1) % kMaxRemotes;
+  }
+  uint8_t random[16];
+  esp_fill_random(random, sizeof(random));
+  toHex(random, sizeof(random), slot->number);
+  slot->id = client->id();
+  char text[160];
+  snprintf(text, sizeof(text), "{\"t\":\"key\",\"need\":1,\"salt\":\"%s\",\"nonce\":\"%s\"}", g_ap_name,
+           slot->number);
+  client->text(text);
+}
+
 bool sameText(const char* a, const char* b) {
   const size_t la = strlen(a), lb = strlen(b);
   uint8_t diff = la == lb ? 0 : 1;
@@ -123,25 +198,32 @@ bool sameText(const char* a, const char* b) {
   return diff == 0;
 }
 
-void checkKey(AsyncWebSocketClient* client, char* key) {
-  static uint32_t last_wrong_ms = 0;
-  static bool had_wrong = false;
+// One answer per connection. A wrong one closes it, so guessing costs a new
+// connection each time and nobody else is kept waiting; the remote key is far
+// too long to find that way.
+void checkAnswer(AsyncWebSocketClient* client, char* answer) {
   if (isRemote(client->id())) return;
-  for (size_t n = strlen(key); n > 0 && isspace(static_cast<unsigned char>(key[n - 1])); --n) {
-    key[n - 1] = '\0';
+  Challenge* c = findChallenge(client->id());
+  if (!c) {
+    client->close();
+    return;
   }
-  // One guess a second for everyone together, so the key cannot be found by
-  // trying.
-  const uint32_t now = millis();
-  const bool too_soon = had_wrong && now - last_wrong_ms < 1000;
-  if (!too_soon && sameText(key, g_key)) {
+  for (size_t n = strlen(answer); n > 0 && isspace(static_cast<unsigned char>(answer[n - 1])); --n) {
+    answer[n - 1] = '\0';
+  }
+  uint8_t mac[32];
+  char expected[65];
+  mbedtls_md_hmac(mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), g_remote_key, sizeof(g_remote_key),
+                  reinterpret_cast<const uint8_t*>(c->number), strlen(c->number), mac);
+  toHex(mac, sizeof(mac), expected);
+  c->id = 0;
+  if (sameText(answer, expected)) {
     client->text("{\"t\":\"key\",\"ok\":1}");
     welcome(client->id());
     return;
   }
-  had_wrong = true;
-  last_wrong_ms = now;
   client->text("{\"t\":\"key\",\"ok\":0}");
+  client->close();
 }
 
 // Any web page may open a WebSocket to any address, so without this check a
@@ -174,11 +256,12 @@ void onSocketEvent(AsyncWebSocket*, AsyncWebSocketClient* client, AwsEventType t
                    uint8_t* data, size_t len) {
   if (type == WS_EVT_CONNECT) {
     if (cameThroughAccessPoint(client)) welcome(client->id());
-    else client->text("{\"t\":\"key\",\"need\":1}");
+    else challenge(client);
     return;
   }
   if (type == WS_EVT_DISCONNECT) {
     removeRemote(client->id());
+    if (Challenge* c = findChallenge(client->id())) c->id = 0;
     return;
   }
   if (type != WS_EVT_DATA) return;
@@ -190,7 +273,7 @@ void onSocketEvent(AsyncWebSocket*, AsyncWebSocketClient* client, AwsEventType t
   memcpy(text, data, len);
   text[len] = '\0';
   if (strncmp(text, "key,", 4) == 0) {
-    checkKey(client, text + 4);
+    checkAnswer(client, text + 4);
     return;
   }
   if (!isRemote(client->id())) return;
@@ -272,6 +355,7 @@ void begin() {
   WiFi.softAPmacAddress(mac);
   snprintf(g_ap_name, sizeof(g_ap_name), "%s-%02X%02X", WIFI_AP_NAME, mac[4], mac[5]);
   loadKey(false);
+  deriveRemoteKey();
   WiFi.softAP(g_ap_name, g_key);
 
 #ifdef WIFI_STA_SSID

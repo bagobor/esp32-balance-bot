@@ -1,8 +1,9 @@
 // WiFi access point, the embedded remote-control page and its WebSocket.
 //
 // Who may drive: anyone who joined the robot's own network (they know its
-// password), and anyone on the home network who sends that same password as
-// a key. Web pages from elsewhere are turned away (docs/protocol.md).
+// password), and anyone on the home network who proves they know that same
+// password, without sending it. Web pages from elsewhere are turned away
+// (docs/protocol.md).
 //
 // The web server runs in its own task, so nothing here touches the controller
 // directly: incoming messages are parsed into Commands and queued for the

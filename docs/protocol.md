@@ -15,12 +15,41 @@ Messages are short text frames.
   must match the `Host`). Programs that are not browsers send no `Origin`
   and are not affected.
 - A client on the robot's own WiFi network is listened to at once.
-- A client that comes in over the home network first gets
-  `{"t":"key","need":1}` and must answer `key,<password>` with the password
-  of the robot's WiFi network. The robot replies `{"t":"key","ok":1}` and
-  from then on behaves as below, or `{"t":"key","ok":0}`. Until then it
-  ignores commands and sends no telemetry. After a wrong key, every key is
-  refused for one second.
+- A client that comes in over the home network has to prove it knows the
+  password of the robot's WiFi network, without sending it. Until it has,
+  the robot ignores its commands and sends it no telemetry.
+
+### The key exchange
+
+The robot opens with a fresh random number for this connection:
+
+```json
+{"t":"key","need":1,"salt":"BalanceBot-3FA2","nonce":"00112233445566778899aabbccddeeff"}
+```
+
+The client computes
+
+```
+remote key = PBKDF2-HMAC-SHA256(password, salt, 4096 rounds, 32 bytes)
+answer     = HMAC-SHA256(remote key, nonce)      the nonce as the 32 characters received
+```
+
+and sends `key,<answer as 64 hex digits>`. The robot replies
+`{"t":"key","ok":1}` and from then on behaves as described below, or
+`{"t":"key","ok":0}` and closes the connection; connect again for another
+try. The remote key depends only on the password and the robot's name, so a
+client can keep it instead of the password.
+
+In Python:
+
+```python
+import hashlib, hmac
+remote_key = hashlib.pbkdf2_hmac('sha256', password.encode(), salt.encode(), 4096)
+answer = hmac.new(remote_key, nonce.encode(), 'sha256').hexdigest()
+```
+
+With password `k7m2xq9dab` and the message above, the answer is
+`a700e24d276c2eb7c0a53284b1716511e07c3ddbe6cabb504f62151737cf0870`.
 
 ## Client to robot
 

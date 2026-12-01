@@ -351,7 +351,7 @@ function connect() {
   socket.onopen = () => { refusals = 0; lastMessage = performance.now(); setLink(true); };
   socket.onmessage = (e) => { lastMessage = performance.now(); handle(e.data); };
   socket.onclose = () => {
-    locked = false;
+    locked = false; question = null;
     setLink(false);
     if (++refusals === 3 && !/^[\d.]+$|\.local$/.test(location.hostname)) {
       toast('No answer at this address. Open the robot by its IP address or its .local name.');
@@ -368,12 +368,81 @@ setInterval(() => {
 }, 500);
 
 // ---------------------------------------------------------------------- key
-// Over the home network the robot wants its key before it listens. The key
-// is kept in this browser so it is asked for once.
-const KEY_STORE = 'balancebot-key';
-let locked = false, keySent = '';
-function storedKey() { try { return localStorage.getItem(KEY_STORE) || ''; } catch (e) { return ''; } }
-function sendKey(key) { keySent = key; send(`key,${key}`); }
+// Over the home network the robot wants proof that you know its key (the
+// password of its own WiFi network) before it listens. The password is never
+// sent: it is stretched into a remote key, and the robot's random number is
+// signed with that. The browser keeps the remote key, not the password, so
+// the key is asked for once.
+
+// SHA-256 in plain JavaScript: browsers only offer crypto.subtle on https
+// pages, and the robot serves http.
+const SHA_K = new Uint32Array(64);
+for (let n = 0, c = 2; n < 64; c++) {
+  let prime = true;
+  for (let d = 2; d * d <= c; d++) if (c % d === 0) { prime = false; break; }
+  if (prime) SHA_K[n++] = (Math.cbrt(c) % 1) * 4294967296;
+}
+function sha256(bytes) {
+  const h = Uint32Array.of(0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19);
+  const total = ((bytes.length + 72) >> 6) << 6;
+  const m = new Uint8Array(total);
+  m.set(bytes); m[bytes.length] = 0x80;
+  const view = new DataView(m.buffer);
+  view.setUint32(total - 4, bytes.length * 8);
+  const w = new Uint32Array(64);
+  for (let o = 0; o < total; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = view.getUint32(o + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const x = w[i - 15], y = w[i - 2];
+      w[i] = w[i - 16] + w[i - 7] + ((x >>> 7 | x << 25) ^ (x >>> 18 | x << 14) ^ (x >>> 3)) +
+        ((y >>> 17 | y << 15) ^ (y >>> 19 | y << 13) ^ (y >>> 10));
+    }
+    let a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], k = h[7];
+    for (let i = 0; i < 64; i++) {
+      const t1 = (k + ((e >>> 6 | e << 26) ^ (e >>> 11 | e << 21) ^ (e >>> 25 | e << 7)) + ((e & f) ^ (~e & g)) + SHA_K[i] + w[i]) | 0;
+      const t2 = (((a >>> 2 | a << 30) ^ (a >>> 13 | a << 19) ^ (a >>> 22 | a << 10)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      k = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += k;
+  }
+  const out = new Uint8Array(32), outView = new DataView(out.buffer);
+  h.forEach((v, i) => outView.setUint32(i * 4, v));
+  return out;
+}
+function hmac(key, message) {
+  if (key.length > 64) key = sha256(key);
+  const inner = new Uint8Array(64 + message.length).fill(0x36, 0, 64);
+  const outer = new Uint8Array(96).fill(0x5c, 0, 64);
+  key.forEach((v, i) => { inner[i] ^= v; outer[i] ^= v; });
+  inner.set(message, 64);
+  outer.set(sha256(inner), 64);
+  return sha256(outer);
+}
+const utf8 = (text) => new TextEncoder().encode(text);
+const toHex = (bytes) => Array.from(bytes, (v) => v.toString(16).padStart(2, '0')).join('');
+const fromHex = (text) => Uint8Array.from(text.match(/../g) || [], (v) => parseInt(v, 16));
+// PBKDF2-HMAC-SHA256, 4096 rounds, one block: the same as in firmware/src/net.cpp.
+function remoteKey(password, salt) {
+  const p = utf8(password);
+  let u = hmac(p, Uint8Array.of(...utf8(salt), 0, 0, 0, 1));
+  const out = u.slice();
+  for (let round = 1; round < 4096; round++) {
+    u = hmac(p, u);
+    for (let i = 0; i < 32; i++) out[i] ^= u[i];
+  }
+  return out;
+}
+
+const KEY_STORE = 'balancebot-remote-key';
+let locked = false, question = null, answeredWith = '', typed = '';
+function storedKey(salt) {
+  try { const saved = JSON.parse(localStorage.getItem(KEY_STORE)); return saved && saved.salt === salt ? saved.key : ''; }
+  catch (e) { return ''; }
+}
+function answer(keyHex) {
+  answeredWith = keyHex;
+  send(`key,${toHex(hmac(fromHex(keyHex), utf8(question.nonce)))}`);
+}
 function askKey(problem) {
   $('key-error').textContent = problem;
   if (!$('key').classList.contains('open')) { releaseStick(); $('key').classList.add('open'); }
@@ -383,24 +452,33 @@ function askKey(problem) {
 function handleKey(m) {
   if (m.need) {
     locked = true;
+    question = { salt: m.salt, nonce: m.nonce };
     setStatus('Locked', '');
-    if ($('key').classList.contains('open')) return;  // reconnected while the key is being typed
-    const key = storedKey();
-    if (key) sendKey(key); else askKey('');
+    if (typed) {                                   // typed while the link was down
+      const password = typed; typed = '';
+      answer(toHex(remoteKey(password, m.salt)));
+    } else if (!$('key').classList.contains('open')) {
+      const saved = storedKey(m.salt);
+      if (saved) answer(saved); else askKey('');
+    }
   } else if (m.ok) {
     locked = false;
     lastMessage = performance.now();
-    try { localStorage.setItem(KEY_STORE, keySent); } catch (e) {}
+    try { localStorage.setItem(KEY_STORE, JSON.stringify({ salt: question.salt, key: answeredWith })); } catch (e) {}
     $('key').classList.remove('open');
     $('key-input').value = '';
   } else {
-    askKey('The robot did not accept that key. Wait a second and try again.');
+    question = null;   // the robot closes the link after a wrong answer and asks again
+    askKey('The robot did not accept that key.');
   }
 }
 $('key-form').addEventListener('submit', (e) => {
   e.preventDefault();
-  const key = $('key-input').value.trim();
-  if (key) { $('key-error').textContent = ''; sendKey(key); }
+  const password = $('key-input').value.trim();
+  if (!password) return;
+  $('key-error').textContent = '';
+  if (question && socket && socket.readyState === 1) answer(toHex(remoteKey(password, question.salt)));
+  else typed = password;
 });
 
 // ---------------------------------------------------------------- telemetry
