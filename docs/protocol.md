@@ -24,8 +24,12 @@ Messages are short text frames.
 The robot opens with a fresh random number for this connection:
 
 ```json
-{"t":"key","need":1,"salt":"BalanceBot-3FA2","nonce":"00112233445566778899aabbccddeeff"}
+{"t":"key","need":1,"salt":"BalanceBot-3FA2","nonce":"00112233445566778899aabbccddeeff","wait":0}
 ```
+
+`wait` is how many milliseconds the robot will let pass before it reads an
+answer on this connection. It is 0 unless a wrong answer came from your
+address a moment ago.
 
 The client computes
 
@@ -39,6 +43,15 @@ and sends `key,<answer as 64 hex digits>`. The robot replies
 `{"t":"key","ok":0}` and closes the connection; connect again for another
 try. The remote key depends only on the password and the robot's name, so a
 client can keep it instead of the password.
+
+Each wrong answer makes the robot wait longer before it reads the next one
+from the same address: 1 s, 2 s, 4 s and so on up to 32 s, forgotten after
+ten minutes without a wrong answer or after a right one. An answer sent
+before `wait` has passed is not read; the robot replies
+`{"t":"key","ok":0,"early":1}` and closes the connection. Other addresses
+are not held up. Only when more than eight addresses are answering wrongly
+do the rest share one wait, and a client with the right key is then delayed
+by at most 32 s.
 
 In Python:
 

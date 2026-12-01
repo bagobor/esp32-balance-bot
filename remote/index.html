@@ -439,7 +439,22 @@ function storedKey(salt) {
   try { const saved = JSON.parse(localStorage.getItem(KEY_STORE)); return saved && saved.salt === salt ? saved.key : ''; }
   catch (e) { return ''; }
 }
+// After a wrong answer the robot reads the next one from this device only
+// once a wait has passed, and says how long. An answer sent early is lost.
+let answerTimer = 0;
 function answer(keyHex) {
+  clearTimeout(answerTimer);
+  const asked = question;
+  const wait = asked.readyAt - performance.now();
+  if (wait > 0) {
+    const seconds = Math.ceil(wait / 1000);
+    setStatus(`Locked, next try in ${seconds} s`, '');
+    $('key-error').textContent = `The robot takes the next try in ${seconds} s.`;
+    answerTimer = setTimeout(() => { if (question === asked) answer(keyHex); }, wait);
+    return;
+  }
+  setStatus('Locked', '');
+  $('key-error').textContent = '';
   answeredWith = keyHex;
   send(`key,${toHex(hmac(fromHex(keyHex), utf8(question.nonce)))}`);
 }
@@ -452,7 +467,7 @@ function askKey(problem) {
 function handleKey(m) {
   if (m.need) {
     locked = true;
-    question = { salt: m.salt, nonce: m.nonce };
+    question = { salt: m.salt, nonce: m.nonce, readyAt: performance.now() + (m.wait > 0 ? m.wait + 300 : 0) };
     setStatus('Locked', '');
     if (typed) {                                   // typed while the link was down
       const password = typed; typed = '';
@@ -469,7 +484,7 @@ function handleKey(m) {
     $('key-input').value = '';
   } else {
     question = null;   // the robot closes the link after a wrong answer and asks again
-    askKey('The robot did not accept that key.');
+    askKey(m.early ? 'That try came too soon after a wrong one. Try again.' : 'The robot did not accept that key.');
   }
 }
 $('key-form').addEventListener('submit', (e) => {

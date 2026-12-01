@@ -108,6 +108,8 @@ who is asking.
   not sent and not kept: the remote proves it knows it by signing a random
   number from the robot, and the browser stores only a value derived from
   the password that is of no use for joining the robot's network.
+  After a wrong key the robot makes that device wait before the next try,
+  1 s at first and up to 32 s, so the key cannot be found by trying.
 - **Other web pages** cannot drive the robot from your browser: the robot
   only accepts a connection from the page it served itself, opened at its
   IP address or its `.local` name.

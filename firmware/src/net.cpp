@@ -150,11 +150,75 @@ void deriveRemoteKey() {
   mbedtls_md_free(&ctx);
 }
 
+// ------------------------------------------------------------ wrong answers
+// Every wrong answer makes the address it came from wait before its next one
+// is read: 1 s, then 2, 4 and so on up to 32 s, forgotten after ten quiet
+// minutes. The wait belongs to the address, so somebody guessing holds up
+// nobody else. When more addresses guess than the table holds, the ones that
+// do not fit share the last entry: guessing stays slow however many addresses
+// take part, and a remote with the right key is at worst delayed by 32 s,
+// never shut out. Only the web server task touches this.
+const size_t kStrikeSlots = 8;
+const uint32_t kStrikeForgetMs = 10 * 60 * 1000;
+const uint8_t kStrikeMax = 6;  // 1 s << 5 = 32 s
+struct Strikes {
+  uint32_t address;
+  uint8_t count;
+  uint32_t last_ms;
+};
+Strikes g_strikes[kStrikeSlots + 1];  // the last one is the shared entry
+
+bool strikesLive(const Strikes& s, uint32_t now) {
+  return s.count > 0 && now - s.last_ms < kStrikeForgetMs;
+}
+
+// The entry of this address; without one, a free entry (only if `create`),
+// and with the table full the shared entry.
+Strikes* strikesFor(uint32_t address, uint32_t now, bool create) {
+  Strikes* unused = nullptr;
+  for (size_t i = 0; i < kStrikeSlots; ++i) {
+    Strikes& s = g_strikes[i];
+    if (!strikesLive(s, now)) {
+      if (!unused) unused = &s;
+    } else if (s.address == address) {
+      return &s;
+    }
+  }
+  if (!unused) return &g_strikes[kStrikeSlots];
+  if (!create) return nullptr;
+  *unused = {address, 0, now};
+  return unused;
+}
+
+// How long this address has to wait before its next answer is read.
+uint32_t waitMs(uint32_t address, uint32_t now) {
+  const Strikes* s = strikesFor(address, now, false);
+  if (!s || !strikesLive(*s, now)) return 0;
+  const uint32_t pause = 1000u << (s->count - 1);
+  const uint32_t passed = now - s->last_ms;
+  return passed < pause ? pause - passed : 0;
+}
+
+void addStrike(uint32_t address, uint32_t now) {
+  Strikes* s = strikesFor(address, now, true);
+  if (!strikesLive(*s, now)) s->count = 0;
+  if (s->count < kStrikeMax) ++s->count;
+  s->last_ms = now;
+}
+
+// A right answer clears the address's own entry, never the shared one.
+void clearStrikes(uint32_t address, uint32_t now) {
+  Strikes* s = strikesFor(address, now, false);
+  if (s && s != &g_strikes[kStrikeSlots]) s->count = 0;
+}
+// -------------------------------------------------------- end wrong answers
+
 // Connections that have been sent a number and have not answered yet. Only
 // the web server task touches this.
 struct Challenge {
   uint32_t id;
-  char number[33];  // 16 random bytes as hex
+  uint32_t ready_ms;  // an answer before this time is not read
+  char number[33];    // 16 random bytes as hex
 };
 Challenge g_challenges[kMaxRemotes];
 size_t g_next_challenge = 0;
@@ -185,9 +249,13 @@ void challenge(AsyncWebSocketClient* client) {
   esp_fill_random(random, sizeof(random));
   toHex(random, sizeof(random), slot->number);
   slot->id = client->id();
-  char text[160];
-  snprintf(text, sizeof(text), "{\"t\":\"key\",\"need\":1,\"salt\":\"%s\",\"nonce\":\"%s\"}", g_ap_name,
-           slot->number);
+  const uint32_t now = millis();
+  const uint32_t wait = waitMs(static_cast<uint32_t>(client->remoteIP()), now);
+  slot->ready_ms = now + wait;
+  char text[176];
+  snprintf(text, sizeof(text),
+           "{\"t\":\"key\",\"need\":1,\"salt\":\"%s\",\"nonce\":\"%s\",\"wait\":%u}", g_ap_name,
+           slot->number, static_cast<unsigned>(wait));
   client->text(text);
 }
 
@@ -198,13 +266,21 @@ bool sameText(const char* a, const char* b) {
   return diff == 0;
 }
 
-// One answer per connection. A wrong one closes it, so guessing costs a new
-// connection each time and nobody else is kept waiting; the remote key is far
-// too long to find that way.
+// One answer per connection. A wrong one closes it and makes the sender's
+// address wait before the next (see "wrong answers" above), so guessing is
+// slow even against a short password somebody chose themselves.
 void checkAnswer(AsyncWebSocketClient* client, char* answer) {
   if (isRemote(client->id())) return;
   Challenge* c = findChallenge(client->id());
   if (!c) {
+    client->close();
+    return;
+  }
+  const uint32_t now = millis();
+  const uint32_t address = static_cast<uint32_t>(client->remoteIP());
+  if (static_cast<int32_t>(now - c->ready_ms) < 0) {  // too early: turned down unread
+    c->id = 0;
+    client->text("{\"t\":\"key\",\"ok\":0,\"early\":1}");
     client->close();
     return;
   }
@@ -218,10 +294,12 @@ void checkAnswer(AsyncWebSocketClient* client, char* answer) {
   toHex(mac, sizeof(mac), expected);
   c->id = 0;
   if (sameText(answer, expected)) {
+    clearStrikes(address, now);
     client->text("{\"t\":\"key\",\"ok\":1}");
     welcome(client->id());
     return;
   }
+  addStrike(address, now);
   client->text("{\"t\":\"key\",\"ok\":0}");
   client->close();
 }
