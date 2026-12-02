@@ -165,11 +165,9 @@ export class Renderer {
       this.u[name] = gl.getUniformLocation(prog, name);
     }
 
-    const solid = (geometry) => ({
-      tris: this.buffer(geometry.tris), triCount: geometry.tris.length / 6,
-      lines: this.buffer(geometry.lines), lineCount: geometry.lines.length / 3,
-    });
-    this.meshes = { box: solid(boxGeometry()), cylinder: solid(cylinderGeometry(48)) };
+    this.meshes = {};
+    this.shape('box', boxGeometry());
+    this.shape('cylinder', cylinderGeometry(48));
 
     // Floor grid: fine lines every 10 cm, heavier ones every 50 cm.
     // Each line is cut into half-metre pieces: very long lines that leave the
@@ -193,7 +191,17 @@ export class Renderer {
     return b;
   }
 
-  // Queue a solid for this frame. `shape` is 'box' or 'cylinder'.
+  // Add a shape for solid() to draw. `tris` holds a position and a normal
+  // for every corner (6 numbers), `lines` the two ends of every edge line
+  // (3 numbers each).
+  shape(name, { tris, lines }) {
+    this.meshes[name] = {
+      tris: this.buffer(tris), triCount: tris.length / 6,
+      lines: this.buffer(lines), lineCount: lines.length / 3,
+    };
+  }
+
+  // Queue a solid for this frame. `shape` is 'box', 'cylinder' or one added with shape().
   solid(shape, model, color, { edges = true, shadow = true } = {}) {
     this.items.push({ mesh: this.meshes[shape], model, color, edges, shadow });
   }

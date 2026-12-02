@@ -209,12 +209,57 @@ const PALETTE = {
 const COLOR = {
   frame: rgb('#f3f5f7'), motor: rgb('#33415c'), board: rgb('#1f8a7d'), chip: rgb('#22304d'),
   driver: rgb('#d62828'), battery: rgb('#5a6878'), tyre: rgb('#22304d'), rim: rgb('#ffb703'),
-  track: rgb('#8795a5'), push: rgb('#d62828'),
+  track: rgb('#8795a5'), push: rgb('#d62828'), steel: rgb('#b4bec9'), module: rgb('#33415c'),
 };
 
-// The body as boxes, in the robot's own frame: x forward, y up, z to the
-// right, origin at the middle of the axle. Sizes and positions in metres,
-// taken from the printed parts in hardware/.
+// The real parts, as hardware/cad/build.py writes them to robot.bin (the
+// file's layout is described in hardware/cad/simmesh.py). Each mesh is the
+// parts of one colour family, in the robot's own frame: x forward, y up,
+// z to the right, origin at the middle of the axle.
+const FAMILY = {
+  printed: COLOR.frame, tire: COLOR.tyre, motor: COLOR.motor, steel: COLOR.steel, pcb: COLOR.board,
+  socket: COLOR.chip, module: COLOR.module, driver: COLOR.driver, battery: COLOR.battery,
+  strap: COLOR.push, black: COLOR.chip,
+};
+
+async function loadModel(renderer) {
+  const response = await fetch('robot.bin');
+  if (!response.ok) throw new Error(`robot.bin: ${response.status}`);
+  const file = await response.arrayBuffer();
+  const view = new DataView(file);
+  if (file.byteLength < 8 || view.getUint32(0, true) !== 0x314d4242) throw new Error('robot.bin is not a model file');
+  const start = 8 + view.getUint32(4, true);
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 8, start - 8)));
+  const model = { wheelRadius: head.wheelRadius, trackWidth: head.trackWidth, body: [], wheel: [] };
+  for (const mesh of head.meshes) {
+    let at = start + mesh.at;
+    const take = (Type, count) => {
+      const block = new Type(file, at, count);
+      at += Math.ceil(block.byteLength / 4) * 4;
+      return block;
+    };
+    const Index = mesh.wide ? Uint32Array : Uint16Array;
+    const points = take(Int16Array, 3 * mesh.vertices), normals = take(Int8Array, 3 * mesh.vertices);
+    const corners = take(Index, 3 * mesh.triangles), ends = take(Index, 2 * mesh.edges);
+    const tris = new Float32Array(6 * corners.length), lines = new Float32Array(3 * ends.length);
+    corners.forEach((v, i) => {
+      for (let k = 0; k < 3; k++) {
+        tris[6 * i + k] = points[3 * v + k] * head.unit;
+        tris[6 * i + 3 + k] = normals[3 * v + k] / 127;
+      }
+    });
+    ends.forEach((v, i) => { for (let k = 0; k < 3; k++) lines[3 * i + k] = points[3 * v + k] * head.unit; });
+    const name = `${mesh.group}/${mesh.family}`;
+    renderer.shape(name, { tris, lines });
+    // The wheels are printed in their own colour.
+    const color = mesh.group === 'wheel' && mesh.family === 'printed' ? COLOR.rim : FAMILY[mesh.family] || COLOR.frame;
+    model[mesh.group].push([name, color]);
+  }
+  return model;
+}
+
+// A stand-in made of boxes, drawn until the real parts have loaded (and if
+// they cannot be). Same frame; sizes and positions in metres.
 const BODY = [
   // [size x, y, z], [centre x, y, z], colour
   [[0.064, 0.160, 0.005], [0, 0.053, -0.0525], COLOR.frame],   // side plates
@@ -235,11 +280,12 @@ const BODY = [
 class Scene {
   constructor(renderer) {
     this.r = renderer;
-    this.camera = { target: [0, 0.07, 0], azimuth: 0.95, elevation: 0.3, distance: 0.85 };
+    this.camera = { target: [0, 0.07, 0], azimuth: 0.95, elevation: 0.3, distance: 0.68 };
     this.track = new Float32Array(2 * 3000);
     this.trackCount = 0;
     this.pushShown = 0;   // seconds left to show the push arrow
     this.pushSign = 1;
+    this.model = null;    // the real parts, once loadModel() has them
   }
 
   clearTrack() { this.trackCount = 0; }
@@ -250,17 +296,35 @@ class Scene {
     const px = st[S.x], pz = -st[S.y], radius = geometry.wheelRadius;
     const base = mat.multiply(mat.translate(px, radius, pz), mat.rotateY(st[S.yaw]));
     const body = mat.multiply(base, mat.rotateZ(-st[S.pitch]));
-    for (const [size, at, color] of BODY) {
-      r.solid('box', mat.chain(body, mat.translate(...at), mat.scale(...size)), color);
+    const model = this.model;
+    if (model) {
+      for (const [shape, color] of model.body) r.solid(shape, body, color);
+    } else {
+      for (const [size, at, color] of BODY) {
+        r.solid('box', mat.chain(body, mat.translate(...at), mat.scale(...size)), color);
+      }
     }
 
     const half = geometry.trackWidth / 2;
     for (const [z, angle] of [[-half, st[S.wheelLeft]], [half, st[S.wheelRight]]]) {
       const wheel = mat.chain(base, mat.translate(0, 0, z), mat.rotateZ(-(st[S.pitch] + angle)));
+      if (model) {
+        // The file holds the right wheel; the left one is the same, turned
+        // half a turn. The Robot sliders can ask for another wheel size.
+        const grow = radius / model.wheelRadius;
+        const placed = mat.chain(wheel, mat.rotateY(z < 0 ? Math.PI : 0), mat.scale(grow, grow, 1));
+        for (const [shape, color] of model.wheel) r.solid(shape, placed, color);
+        continue;
+      }
       r.solid('cylinder', mat.multiply(wheel, mat.scale(radius, radius, 0.0196)), COLOR.tyre);
       r.solid('cylinder', mat.multiply(wheel, mat.scale(radius * 0.9, radius * 0.9, 0.022)), COLOR.rim);
       r.solid('box', mat.multiply(wheel, mat.scale(radius * 1.5, 0.007, 0.0236)), COLOR.tyre, { shadow: false });
       r.solid('cylinder', mat.multiply(wheel, mat.scale(0.012, 0.012, 0.027)), COLOR.tyre, { shadow: false });
+    }
+
+    if (model && geometry.trackWidth > model.trackWidth + 0.002) {
+      // Wheels set wider apart than the real ones: a longer axle fills the gap.
+      r.solid('cylinder', mat.multiply(base, mat.scale(0.0025, 0.0025, geometry.trackWidth)), COLOR.steel, { edges: false });
     }
 
     if (this.pushShown > 0) {
@@ -325,6 +389,8 @@ async function main() {
 
   const renderer = new Renderer($('view'), PALETTE);
   const scene = new Scene(renderer);
+  loadModel(renderer).then((model) => { scene.model = model; },
+    (error) => console.warn('Drawing the stand-in robot: the real parts did not load.', error));
   orbitControls($('view'), scene.camera);
 
   // --- panels

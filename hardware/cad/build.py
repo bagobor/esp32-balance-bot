@@ -6,7 +6,8 @@ assembly-guide pictures.
     python hardware/cad/build.py --no-render
     python hardware/cad/build.py --out /tmp/try    # write somewhere else
 
-Outputs: hardware/stl/*.stl, hardware/step/*.step, docs/img/*.png
+Outputs: hardware/stl/*.stl, hardware/step/*.step, docs/img/*.png and
+simulator/robot.bin (the assembled robot as the simulator draws it)
 Exit code is non-zero if a check fails.
 """
 import argparse
@@ -23,6 +24,7 @@ import assembly  # noqa: E402
 import checks  # noqa: E402
 import params as P  # noqa: E402
 import parts  # noqa: E402
+import simmesh  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -111,6 +113,10 @@ def main():
     print("\nFasteners")
     for part, n in assembly.fastener_counts(items).items():
         print(f"  {n:3d} x {part}")
+
+    # -- the simulator's model ----------------------------------------------
+    print("\nSimulator model")
+    print("  " + simmesh.write(items, args.out / "simulator/robot.bin"))
 
     # -- pictures -----------------------------------------------------------
     if not args.no_render:

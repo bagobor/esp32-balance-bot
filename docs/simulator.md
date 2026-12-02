@@ -8,8 +8,8 @@ wheels, weaker motors) before printing anything.
 
 ## Run it
 
-It is three static files and needs no build step, but browsers refuse to
-load WebAssembly from `file://`, so serve the folder:
+It is a handful of static files and needs no build step, but browsers
+refuse to load WebAssembly from `file://`, so serve the folder:
 
 ```bash
 python3 tools/serve.py
@@ -78,7 +78,16 @@ motor strength, sensor noise.
         ▲
  simulator/sim.js            user interface, plots, joystick
  simulator/gl.js             the 3D view (plain WebGL, no libraries)
+ simulator/robot.bin         the robot it draws: the parts from hardware/cad
 ```
+
+The robot on screen is the CAD assembly itself: the printed parts, motors,
+board, battery and screws, placed as in the assembly guide.
+`hardware/cad/build.py` writes them to `robot.bin`, so a change to a part
+shows up in the simulator after a rebuild. The picture follows the Robot
+sliders for wheel radius and track width; every other slider changes the
+physics only, and the physics never reads the drawing. Without `robot.bin`
+the page draws a stand-in made of boxes.
 
 The model is a wheeled inverted pendulum in the forward plane plus a simple
 turning model:

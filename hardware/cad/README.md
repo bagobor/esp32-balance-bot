@@ -14,15 +14,16 @@ uv pip install --python hardware/cad/.venv/bin/python -r hardware/cad/requiremen
 hardware/cad/.venv/bin/python hardware/cad/build.py
 ```
 
-This rewrites `hardware/stl/*.stl`, `hardware/step/*.step` and `docs/img/*.png`,
-prints the part table and runs the checks. The exit code is non-zero if a check
+This rewrites `hardware/stl/*.stl`, `hardware/step/*.step`, `docs/img/*.png` and
+`simulator/robot.bin` (the assembled robot as the [simulator](../../docs/simulator.md)
+draws it), prints the part table and runs the checks. The exit code is non-zero if a check
 fails. A full build takes about a minute.
 
 | Option | Effect |
 | --- | --- |
 | `--no-render` | skip the pictures |
 | `--no-checks` | skip the interference and clearance checks |
-| `--out DIR` | write `hardware/` and `docs/img/` under `DIR` instead of the repository |
+| `--out DIR` | write `hardware/`, `docs/img/` and `simulator/robot.bin` under `DIR` instead of the repository |
 
 To try a value without editing a file, pass it in `BOT_PARAMS`:
 
@@ -42,6 +43,7 @@ BOT_PARAMS="MOTOR_LENGTH=48 PRINT_HOLE_COMP=0.2" \
 | `checks.py` | STL checks, interference between all solids, clearances, fastener length rules |
 | `render.py` | off-screen VTK renderer (no window is opened) with Pillow labels |
 | `illustrations.py` | the eight pictures in `docs/img/` |
+| `simmesh.py` | the assembly as one mesh file for the simulator; the file's layout is described at its top |
 | `build.py` | the entry point |
 
 Coordinates: X to the robot's right, Y forward, Z up. The origin is the midpoint
