@@ -39,11 +39,12 @@ BOT_PARAMS="MOTOR_LENGTH=48 PRINT_HOLE_COMP=0.2" \
 | `params.py` | every dimension, in mm, with a comment; derived values at the bottom |
 | `parts.py` | the printed parts, each in its print orientation, and the `PRINTED` list |
 | `vitamins.py` | bought parts as simple solids: motor, screws, nuts, perfboard, battery, switch, jack, LED strip |
+| `lettering.py` | single-stroke capitals and digits for labels cut into parts; no font file |
 | `board.py` | the perfboard's layout: which hole every part and every wire uses |
 | `assembly.py` | places every part in robot coordinates; assigns assembly steps and exploded-view offsets |
 | `checks.py` | STL checks, interference between all solids, clearances, fastener length rules |
 | `render.py` | off-screen VTK renderer (no window is opened) with Pillow labels |
-| `illustrations.py` | the eight pictures of the parts and assembly steps in `docs/img/` |
+| `illustrations.py` | the nine pictures of the parts and assembly steps in `docs/img/` |
 | `diagrams.py` | the five wiring, board and status-light pictures in `docs/img/` (`--list` prints the board's wire table) |
 | `stiffness.py` | estimate of how stiff the frame is against a sideways push, from the real cross-sections |
 | `simmesh.py` | the assembly as one mesh file for the simulator; the file's layout is described at its top |
@@ -109,6 +110,17 @@ channel, `STRIP_SLOT_L` and `STRIP_SLOT_W` size the slot its wires drop
 through in the top shelf and the battery shelf. `STRIP_LEDS` and
 `STRIP_PITCH` describe the strip that is drawn. The channel faces the bed
 when the shelf is printed and is bridged.
+
+**LED labels.** `STRIP_LABELS` holds the five texts cut into the top shelf
+under the lights: left motor, remote, state, battery, right motor. Capitals,
+digits, `+` and `-` are available; `()` leaves the shelf plain. They are
+grooves (`STRIP_LABEL_STROKE` wide, `STRIP_LABEL_DEPTH` deep), not raised
+letters, because that face lies on the print bed: raised letters there would
+need supports and would stand above the LEDs they are meant to protect.
+`STRIP_LABEL_H` is the letter height and `STRIP_LABEL_Y` the row's place;
+the build checks the shelf left around and between them. With a longer
+strip the state's label stays in the middle and the others follow the first
+two and last two lights.
 
 **Board layout.** `board.py` places every part on the perfboard by hole and
 lists every wire. The build fails if two parts want the same hole or a part

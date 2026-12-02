@@ -63,7 +63,7 @@ support material. The largest is 165 × 64 mm, so a 180 mm bed is enough.
 | 2 | `side_plate.stl` | PETG or PLA | flat side on the bed, ribs up. 4 walls, 30 % infill or more. These carry the motors. |
 | 1 | `shelf_electronics.stl` | PETG or PLA | the four posts for the board are part of it |
 | 1 | `shelf_battery.stl` | PETG or PLA | like all three shelves: plate on the bed, walls up |
-| 1 | `shelf_top.stl` | PETG or PLA | printed flanges up like the other two, fitted flanges down. The LED strip's channel is on the bed side and is bridged (11 mm), no support. |
+| 1 | `shelf_top.stl` | PETG or PLA | printed flanges up like the other two, fitted flanges down. The LED strip's channel is on the bed side and is bridged (11 mm), no support. The lights' letters are grooves in the same face, 0.9 mm wide and 0.6 mm deep: a smooth bed sheet and a first layer that is not squashed keep them sharp. |
 | 2 | `wheel.stl` | PETG or PLA | 4 walls so the hub around the shaft is solid |
 | 2 | `tire.stl` | TPU 95A | 3 walls, no infill needed. Slow, 20–25 mm/s. |
 

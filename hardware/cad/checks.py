@@ -6,7 +6,9 @@ import numpy as np
 import trimesh
 
 import board
+import lettering
 import params as P
+import parts
 
 INTERFERENCE_EPS = 0.05     # mm^3 - below this two solids merely touch
 
@@ -112,6 +114,11 @@ def clearances(items):
         ("LED strip to the DC jack's collar", _gap(items, name("led_strip"), name("dc_jack"))),
         ("battery to shelf flanges (each end)", (P.SHELF_L / 2 - P.FLANGE_T) - P.BATT_L / 2),
     ]
+    if parts.strip_labels():
+        # the labels lie in a band across the shelf, between the strip and these two
+        behind = max(i.shape.BoundingBox().ymax for i in items if i.name.startswith(("switch", "dc_jack")))
+        rows.append(("LED labels to the switch's bezel and the DC jack's collar",
+                     P.STRIP_LABEL_Y - P.STRIP_LABEL_H / 2 - behind))
     return rows
 
 
@@ -140,6 +147,22 @@ def design_rules():
     strip_end = P.SHELF_L / 2 - (P.STRIP_X + P.STRIP_LEDS * P.STRIP_PITCH / 2)
     strip_land = (P.SHELF_DEPTH / 2 - P.SHELF_WALL_T) - (P.STRIP_Y + P.STRIP_CHANNEL_W / 2)
     strip_nut = (P.SHELF_HOLE_Z - P.NUT_POCKET_AF / 2) - (P.STRIP_RECESS + P.STRIP_FLOOR)
+    labels = [(x, lettering.width(text, P.STRIP_LABEL_H, P.STRIP_LABEL_STROKE, P.STRIP_LABEL_LAND))
+              for text, x in parts.strip_labels()]
+    label_gap = min([b - wb / 2 - (a + wa / 2) for (a, wa), (b, wb) in zip(labels, labels[1:])], default=math.inf)
+    label_end = min([P.SHELF_L / 2 - P.FLANGE_T - abs(x) - w / 2 for x, w in labels], default=math.inf)
+    label_strip = (P.STRIP_Y - P.STRIP_CHANNEL_W / 2) - (P.STRIP_LABEL_Y + P.STRIP_LABEL_H / 2)
+    label_rules = [
+        ("LED labels: shelf left between two labels", label_gap, label_gap >= 2),
+        ("LED labels: shelf left between a label and the flange", label_end, label_end >= 2),
+        ("LED labels: shelf left between the labels and the strip's channel", label_strip, label_strip >= 1.5),
+        ("LED labels: groove width (two passes of a 0.4 nozzle or more)", P.STRIP_LABEL_STROKE,
+         P.STRIP_LABEL_STROKE >= 0.8),
+        ("LED labels: shelf left between the grooves of two letters", P.STRIP_LABEL_LAND,
+         P.STRIP_LABEL_LAND >= 0.8),
+        ("LED labels: shelf left under the grooves", P.SHELF_T - P.STRIP_LABEL_DEPTH,
+         P.SHELF_T - P.STRIP_LABEL_DEPTH >= 2),
+    ] if labels else []
     return [
         ("side-plate shelf hole heights (z)", P.SHELF_HOLE_LEVELS, True),
         ("shelf flange hole heights (z): electronics / battery / top",
@@ -172,5 +195,6 @@ def design_rules():
         ("LED strip: the rib under its channel clears the shelf nuts by", strip_nut, strip_nut >= 0.2),
         ("LED strip: wire slot is wide enough for the tape's three pads", P.STRIP_SLOT_W,
          7 <= P.STRIP_SLOT_W <= P.STRIP_CHANNEL_W),
+        *label_rules,
         ("board layout: holes used on the perfboard (none twice, none over a post)", len(board.occupied()), True),
     ]

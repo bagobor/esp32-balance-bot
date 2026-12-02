@@ -694,14 +694,16 @@ def status_lights(path):
     ]
     s = Sheet(1700, 800)
     s.text(40, 34, "Status lights", 34, bold=True)
-    s.text(40, 82, "The LED strip in the top shelf, seen from behind the robot.  Each light has one job.", 17, SOFT)
+    s.text(40, 82, "The LED strip in the top shelf, seen from behind the robot.  Each light has one job; "
+           "its letters are cut into the shelf under it.", 17, SOFT)
     s.rect(90, 132, 1610, 252, fill=(44, 46, 54), outline=INK, width=2, radius=10)
     for i, (title, shown, rows) in enumerate(columns):
         cx = 250 + i * 300
         s.rect(cx - 46, 146, cx + 46, 238, fill=(232, 232, 226), outline=None, radius=8)
         s.dot(cx, 192, 34, _lit(*shown))
         s.line([(cx, 256), (cx, 284)], FAINT, 2)
-        s.text(cx, 292, title, 20, anchor="ma", bold=True)
+        code = P.STRIP_LABELS[i] if len(P.STRIP_LABELS) == len(columns) else ""
+        s.text(cx, 292, f"{title} ({code})" if code else title, 20, anchor="ma", bold=True)
         x, y = cx - 128, 352
         for look, text in rows:
             if look is None:

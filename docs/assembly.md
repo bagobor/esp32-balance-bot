@@ -120,7 +120,8 @@ does not, flash the ESP32 out of its sockets.
    three wires of about 180 mm to its input end
    ([wiring.md](wiring.md#led-strip)). Lay it in the channel along the
    front edge of the top shelf's smooth side, LEDs up, the end with the
-   wires at the slot, and press it down on its adhesive back. Feed the
+   wires at the slot (the end lettered ML), and press it down on its
+   adhesive back. Each LED then sits above its letters. Feed the
    wires through the slot. In the channel the LEDs lie half a millimetre
    below the surface, so a fall or a hand does not rub on them.
 3. Wire the power path: battery connector + → fuse → switch → the

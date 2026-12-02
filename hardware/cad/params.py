@@ -126,6 +126,15 @@ STRIP_RIB_MARGIN = 2.0     # that rib reaches this far past the channel towards 
 STRIP_SLOT_L = 4.0         # wire slot (X)
 STRIP_SLOT_W = 8.0         # wire slot (Y)
 STRIP_SLOT_GAP = 0.6       # shelf left between the slot and the flange
+# What each light shows, cut into the top face beside it: left motor, remote,
+# state, battery, right motor.  Capitals and digits (lettering.py); () for none.
+# The grooves are sunk, not raised: that face lies on the print bed.
+STRIP_LABELS = ("ML", "RC", "ST", "BAT", "MR")
+STRIP_LABEL_H = 5.0        # letter height
+STRIP_LABEL_STROKE = 0.9   # groove width
+STRIP_LABEL_DEPTH = 0.6    # groove depth
+STRIP_LABEL_LAND = 0.8     # shelf left between the grooves of two letters
+STRIP_LABEL_Y = 12.0       # centre line (robot Y): between the strip and the switch
 
 # ---------------------------------------------------------------------------
 # Wheel + tyre

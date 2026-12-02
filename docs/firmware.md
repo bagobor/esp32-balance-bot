@@ -71,15 +71,18 @@ Do this with the robot lying on its back and the wheels free.
 ![What each light of the strip shows](img/status_lights.png)
 
 The strip in the top shelf has five lights, each with one job. Seen from
-behind the robot, from left to right:
+behind the robot, from left to right, with the letters cut into the shelf
+under each light:
+
+![The letters under the lights](img/top_labels.png)
 
 | Light | Shows |
 |---|---|
-| Left motor | off: not powered. Faint white: powered, holding still. Cyan: turning forward. Magenta: turning backward. Brighter means faster; red means it is at the top of its speed. |
-| Remote | off: nobody connected. Faint blue: a remote is connected. Bright blue: it is steering the robot. |
-| State | see below |
-| Battery | off: no reading (running from USB). Green: fine. Amber: getting low. Blinking red: empty, the motors are off. |
-| Right motor | as the left one |
+| ML, left motor | off: not powered. Faint white: powered, holding still. Cyan: turning forward. Magenta: turning backward. Brighter means faster; red means it is at the top of its speed. |
+| RC, remote | off: nobody connected. Faint blue: a remote is connected. Bright blue: it is steering the robot. |
+| ST, state | see below |
+| BAT, battery | off: no reading (running from USB). Green: fine. Amber: getting low. Blinking red: empty, the motors are off. |
+| MR, right motor | as the left one |
 
 | State light | Meaning |
 |---|---|

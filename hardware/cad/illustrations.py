@@ -94,7 +94,7 @@ def render_all(items, out_dir, log=print):
     front = (0.80, 1.00, 0.45)        # 3/4 view from the front right, slightly above
 
     def shot(name, scene, direction, **kw):
-        render(scene, str(out_dir / name), direction, size=SIZE, **kw)
+        render(scene, str(out_dir / name), direction, **{"size": SIZE, **kw})
         log(f"  {name}")
 
     shot("assembly.png", _scene(items), front)
@@ -105,6 +105,13 @@ def render_all(items, out_dir, log=print):
     shot("step3_electronics.png", _scene(items, 3), (0.35, 1.00, 0.42))
     shot("step4_battery_top.png", _scene(items, 4), (0.70, 1.00, 0.60))
     shot("step5_wheels.png", _scene(items, 5), (1.00, 0.55, 0.50))
+
+    if parts.strip_labels():
+        top = [(i.shape, i.family, (0, 0, 0)) for i in items
+               if i.name.startswith(("shelf_top", "led_strip", "switch", "dc_jack"))]
+        shot("top_labels.png", top, (0.0, -0.55, 1.00), size=(1600, 900),
+             caption="The top shelf from behind the robot.  Under each light: " + ",  ".join(
+                 f"{text} {job}" for text, job in zip(P.STRIP_LABELS, parts.STRIP_LABEL_JOBS) if text) + ".")
 
     scene, labels = plate_scene()
     shot("parts_plate.png", scene, (0.18, -1.00, 1.15), labels=labels,

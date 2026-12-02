@@ -5,6 +5,7 @@ import math
 
 import cadquery as cq
 
+import lettering
 import params as P
 
 C = P.PRINT_HOLE_COMP
@@ -161,6 +162,22 @@ def shelf_battery():
     return s.cut(_strip_wire_slot(P.STRIP_Y))
 
 
+STRIP_LABEL_JOBS = ("left motor", "remote", "state", "battery", "right motor")   # what P.STRIP_LABELS name
+
+
+def strip_labels():
+    """(text, robot x) of the label of each light.  The first two and the last
+    two lights have one job each; the ones between them all show the state, so
+    they share a label.  A strip too short for that layout gets none."""
+    n = P.STRIP_LEDS
+    if n < 5 or not P.STRIP_LABELS:
+        return []
+    if len(P.STRIP_LABELS) != 5:
+        raise ValueError("STRIP_LABELS needs five texts: " + ", ".join(STRIP_LABEL_JOBS))
+    at = lambda i: P.STRIP_X + (i - (n - 1) / 2) * P.STRIP_PITCH      # noqa: E731
+    return [(text, x) for text, x in zip(P.STRIP_LABELS, (at(0), at(1), P.STRIP_X, at(n - 2), at(n - 1))) if text]
+
+
 def shelf_top():
     """Printed like the others; mounted upside down (rotated about X), so the
     face on the bed is the robot's top and the part's Y is the robot's -Y.
@@ -168,6 +185,10 @@ def shelf_top():
     The LED strip lies in a channel in that face, with the LEDs below the
     surface.  The channel is deeper than the tray is thick, so a low rib on
     the other side carries its floor.  The printer bridges the channel.
+
+    Each light's label is cut into the same face, on the side of the strip
+    you see it from when you stand behind the robot.  It is laid out in robot
+    coordinates and mirrored into the part's.
     """
     s = _shelf_base()
     hl, hd = P.SHELF_L / 2, P.SHELF_DEPTH / 2
@@ -179,6 +200,9 @@ def shelf_top():
     s = s.cut(box(P.SWITCH_X - (P.SWITCH_CUT_L + C) / 2, P.SWITCH_X + (P.SWITCH_CUT_L + C) / 2,
                   -(P.SWITCH_CUT_W + C) / 2, (P.SWITCH_CUT_W + C) / 2, 0, P.SHELF_T))
     s = s.cut(cyl(P.JACK_HOLE_D + C, P.SHELF_T, (P.JACK_X, 0, 0), (0, 0, 1)))
+    for text, x in strip_labels():
+        s = s.cut(lettering.solid(text, P.STRIP_LABEL_H, P.STRIP_LABEL_STROKE, P.STRIP_LABEL_LAND,
+                                  P.STRIP_LABEL_DEPTH).translate((x, P.STRIP_LABEL_Y, 0)).mirror("XZ"))
     return s
 
 
@@ -254,7 +278,7 @@ PRINTED = {
     "side_plate": (side_plate, 2, "PLA/PETG", "flat side on the bed, ribs up, no supports"),
     "shelf_electronics": (shelf_electronics, 1, "PLA/PETG", "plate on the bed, walls up, no supports"),
     "shelf_battery": (shelf_battery, 1, "PLA/PETG", "plate on the bed, walls up, no supports"),
-    "shelf_top": (shelf_top, 1, "PLA/PETG", "plate on the bed, walls up, no supports: the strip channel is bridged"),
+    "shelf_top": (shelf_top, 1, "PLA/PETG", "plate on the bed, walls up, no supports: the strip channel is bridged, the labels face the bed"),
     "wheel": (wheel, 2, "PLA/PETG", "outboard face on the bed, hub boss up, no supports"),
     "tire": (tire, 2, "TPU 95A", "flat, no supports"),
 }
