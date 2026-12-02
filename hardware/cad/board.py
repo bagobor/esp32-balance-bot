@@ -173,7 +173,9 @@ def occupied():
     return holes
 
 
-# -- Only on the circuit board made to order (pcb.py) ---------------------------
+# -- Only on the circuit board made to order --------------------------------------
+# The KiCad board (hardware/kicad) was first drawn from these numbers; KiCad is
+# its source now, and these stay as the record of where its parts are.
 # There the battery lead and the two wires of the switch are screwed into a
 # four-way terminal block on the right edge, and a car blade fuse stands in a
 # holder behind it, beside the devkit's antenna end:
@@ -217,7 +219,7 @@ FOOTPRINT = {       # the two pads' centres apart; a pad along that line and acr
 # Footprint, centre (mm from the board's centre) and how far the part is
 # turned, anticlockwise seen from above.  At 0 its first end (the first hole of
 # SMALL: the diode's stripe) is on the left.  The pads are all on the routing
-# grid of pcb.py.
+# routing grid the board was first drawn on.
 SMD = {
     "D1": ("SOD-123", (-20.0025, 3.81), 0),
     "R1": ("0805", (16.8275, 3.81), 0),

@@ -31,6 +31,17 @@ jobs:
           pip install "markdown-it-py>=3,<5"
           python3 tools/site.py
 
+  board:
+    name: Circuit board checks
+    runs-on: ubuntu-latest
+    container:
+      image: kicad/kicad:10.0
+      options: --user root
+    steps:
+      - uses: actions/checkout@v4
+      - name: Design rules, schematic parity, electrical rules, outline and mounting holes
+        run: python3 hardware/kicad/export.py --check-only
+
   firmware:
     name: Firmware build
     runs-on: ubuntu-latest

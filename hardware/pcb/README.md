@@ -15,8 +15,12 @@ ground one ground, joins the fill of the two sides with stitching vias,
 widens the joins of tracks to pads (teardrops), makes the silkscreen
 lines 0.16 mm and every label at least 1 mm tall, and shortens the DIP
 switches' pads so that they keep clear of the driver's pins beside them.
+Revision 7 has the same parts, tracks and vias, now drawn in KiCad: the
+[KiCad project](../kicad/) is the board's source, the ground fill is a
+KiCad zone that KiCad fills, KiCad makes the teardrops on every pad and
+via, and every file here is plotted from it by KiCad.
 
-![The board with all its parts soldered in and the fuse pushed in, as a 3D model](../../docs/img/pcb_3d.png)
+![The board with all its parts soldered in, as KiCad renders it](../../docs/img/pcb_3d.png)
 
 ![The board from above](../../docs/img/pcb_top.png)
 
@@ -26,7 +30,7 @@ less than a board that has run a robot. Order the smallest quantity first.
 
 ## Order it
 
-Upload [balance-bot-pcb-rev6.zip](balance-bot-pcb-rev6.zip) to a board
+Upload [balance-bot-pcb-rev7.zip](balance-bot-pcb-rev7.zip) to a board
 house. It holds the ten files of the [`gerbers`](gerbers) folder:
 
 | File | Contents |
@@ -105,12 +109,12 @@ There are two ways to have soldering done for you, and the
 
 | File | Contents |
 |---|---|
-| [`balance-bot-bom-jlcpcb-rev6.csv`](assembly/balance-bot-bom-jlcpcb-rev6.csv) | the eight surface-mount parts with JLCPCB's stock numbers, in the columns JLCPCB's upload asks for |
-| [`balance-bot-placement-rev6.csv`](assembly/balance-bot-placement-rev6.csv) | where the machine puts each of those eight: centre, side and rotation ("pick and place", "centroid" or "CPL" file) |
-| [`balance-bot-bom-rev6.csv`](assembly/balance-bot-bom-rev6.csv) | the full parts list, all 22 parts: name on the board, quantity, maker, maker's part number, package, a note on polarity. Its columns are those of PCBWay's sample list; any spreadsheet opens it. |
-| [`balance-bot-assembly-rev6.png`](assembly/balance-bot-assembly-rev6.png) | the assembly drawing: where each part goes and which way round |
+| [`balance-bot-bom-jlcpcb-rev7.csv`](assembly/balance-bot-bom-jlcpcb-rev7.csv) | the eight surface-mount parts with JLCPCB's stock numbers, in the columns JLCPCB's upload asks for |
+| [`balance-bot-placement-rev7.csv`](assembly/balance-bot-placement-rev7.csv) | where the machine puts each of those eight: centre, side and rotation ("pick and place", "centroid" or "CPL" file) |
+| [`balance-bot-bom-rev7.csv`](assembly/balance-bot-bom-rev7.csv) | the full parts list, all 22 parts: name on the board, quantity, maker, maker's part number, package, a note on polarity. Its columns are those of PCBWay's sample list; any spreadsheet opens it. |
+| [`balance-bot-assembly-rev7.svg`](assembly/balance-bot-assembly-rev7.svg) | the assembly drawing, KiCad's plot of the outline, the silkscreen and the parts' pads: where each part goes and which way round (the + marks, the diode's bar, pin 1 of each switch). The 5 V converter, left to you, is crossed out. |
 
-![The assembly drawing](assembly/balance-bot-assembly-rev6.png)
+![The assembly drawing](assembly/balance-bot-assembly-rev7.svg)
 
 Left for you either way, and marked "not fitted" in the full list and the
 drawing:
@@ -154,7 +158,7 @@ part from outside that list adds a fee of its own, as does soldering pins
 by hand.
 
 To save the switches' fee, delete their line from
-`balance-bot-bom-jlcpcb-rev6.csv` before uploading it, or leave them
+`balance-bot-bom-jlcpcb-rev7.csv` before uploading it, or leave them
 unselected where JLCPCB lists the matched parts, and solder them yourself:
 their leads are 2.54 mm apart and stand out from the body, so an iron
 reaches each one.
@@ -163,8 +167,8 @@ Going by JLCPCB's help pages:
 
 1. Upload the archive and choose the board's settings as above.
 2. Add assembly: the top side, the low-cost ("economic") kind.
-3. Upload `balance-bot-bom-jlcpcb-rev6.csv` as the parts list (BOM) and
-   `balance-bot-placement-rev6.csv` as the placement (CPL) file. The
+3. Upload `balance-bot-bom-jlcpcb-rev7.csv` as the parts list (BOM) and
+   `balance-bot-placement-rev7.csv` as the placement (CPL) file. The
    stock numbers are in the column `JLCPCB Part #`; some of JLCPCB's
    pages call that column `LCSC Part #`. If the upload does not recognise
    it, point it at that column by hand.
@@ -248,9 +252,15 @@ A replacement works if it keeps to this:
 
 ### What stands behind these files
 
-- [`pcbassembly.py`](../cad/pcbassembly.py) writes all four files from the
-  board's layout and checks them against the written fabrication files:
-  every plated hole is a pin of exactly one listed part or one of the four
+- [`export.py`](../kicad/export.py) writes all four files with KiCad
+  (`kicad-cli`) from the KiCad project: the parts lists from the fields of
+  the schematic's symbols (maker, part number, LCSC number, description,
+  package, note), the placement file from the board, and the drawing from
+  the board. Revision 6's parts lists and placement file, which
+  `pcbassembly.py` wrote before the move to KiCad, have the same lines as
+  revision 7's, in another order. What follows was checked by that script
+  on revision 6; the parts and their places have not moved since, but it no
+  longer runs: every plated hole is a pin of exactly one listed part or one of the four
   holes left open, and every lead is thinner than its hole even when the
   hole comes out 0.08 mm small (the closest are the header pins, 0.9 mm
   across their corners in 1.0 mm holes). Every line of the placement file
@@ -305,19 +315,21 @@ value beside them. What is different:
   joins everything else: one ground (`GND`), as the boards plugged in
   would make it anyway, instead of two that meet through the driver
   boards and the converter in a loop. The fill keeps 0.4 mm from other nets,
-  1 mm from the edge and 3 mm from the ESP32 board's antenna. Where it
+  1 mm from the edge and 3 mm from the ESP32 board's antenna, as rule
+  areas in KiCad also keep it off the mounting holes' screw heads and the
+  corners beyond them. Where it
   reaches a ground pin it leaves a 0.5 mm gap around the pad and joins it
   by up to four 0.5 mm spokes (thermal relief), so the iron heats the
   pin, not the whole ground plane: every joint solders like any other.
 - **Stitching vias** join the top fill to the bottom fill: 21 vias of
   0.4 mm, about 5 mm apart wherever both sides are ground, kept away from
   holes and the silkscreen and covered by the mask.
-- **Teardrops**: where a track meets a round pad or a via at least 1.3
-  times its width, more lines of the track's width fan out onto the pad
-  (at 30° and 55° either side), so the join widens gradually instead of
-  narrowing to the track at the pad's edge, where a slightly off-centre
-  drill or an overheated pad would crack it. Each keeps the usual gap to
-  other nets; where there is no room, that line is left out.
+- **Teardrops**: where a track meets a pad or a via, KiCad widens the
+  join into a teardrop (164 of them), so it does not narrow to the
+  track at the pad's edge, where a slightly off-centre drill or an
+  overheated pad would crack it. They use KiCad's standard settings
+  (up to half the pad's size long, at most 1 mm) and keep the usual gap
+  to other nets.
 - **DIP switch pads clear of the driver's pins.** Each switch's pads are
   1.1 mm long instead of 1.7 mm, trimmed at their outer ends (past the
   tips of the leads), so 0.555 mm of board and 0.455 mm of solder mask lie
@@ -375,11 +387,10 @@ value beside them. What is different:
 - A square pad marks the first pin of a socket or header, and elsewhere
   the + side: battery +, the + leg of C1 and C2 and the converter's `IN+`.
 
-![The board with everything plugged in](../../docs/img/pcb_3d_fitted.png)
-
-The two 3D pictures are drawn by [`pcb3d.py`](../cad/pcb3d.py) from the
-fabrication files and from the part sizes in `board.py`. The parts are
-simple blocks of the right size in the right place, not the makers' models.
+The pictures are KiCad's 3D renders of the board, with KiCad's own models
+of the parts. The fuse holder has no model there, so only its four pads
+show; the DIP switches are drawn with KiCad's nearest model, a slightly
+different size.
 
 ### Switches for the driver type
 
@@ -491,67 +502,45 @@ The way to the fuse and back crosses the board twice, in tracks 73 and
 
 ## What has been checked
 
-The board is not drawn by hand. [`pcb.py`](../cad/pcb.py) places the pads
-from the layout in [`board.py`](../cad/board.py), routes the tracks and
-writes the files. [`pcbcheck.py`](../cad/pcbcheck.py) then reads the
-written files back, without looking at how they were made, and compares
-them with `board.py`:
+The board is drawn in KiCad 10. [`export.py`](../kicad/export.py) checks it
+before it writes any file, and stops at the first thing reported:
 
-- every connection of the wire table is made by copper at least 0.3 mm
-  wide, no two nets touch, and no copper is left joined to nothing. A
-  switch counts as open here: each of its ways must be joined by nothing
-  but the switch.
-- every pin and lead has a plated hole of the right size with copper
-  around it on both sides
-- every surface-mount part has its pads on the top, of the size its
-  package asks for, with no hole in or beside them, and solder paste on
-  exactly those 28 pads and nowhere else
-- the distances in the table above, hole to hole, hole and copper to the
-  edge, and holes to the copper of other nets
-- the motor supply is 2 mm wide all the way: from the battery's terminal
-  to the fuse, from the fuse to the switch's terminal, and from the
-  switch's other terminal to each driver; the 5 V supply is never narrower
-  than 0.4 mm
-- the solder mask is open over every pad and closed over the vias; no
-  label, on either side, touches a pad or leaves the board
+- KiCad's design rule check, with every rule shown as an error or warning
+  ("all severities") and the zones refilled first: no errors, no warnings,
+  nothing unconnected. The rules are the board house's usual limits for a
+  cheap two-layer board (0.2 mm clearance, 0.3 mm tracks, 0.5 mm to the
+  edge, 0.4 mm holes), in the project's board setup.
+- the schematic parity check: every symbol has its footprint on the board
+  with the same nets and fields (the mounting holes are on the board alone).
+- KiCad's electrical rules check of the schematic: nothing to report.
 - the outline has the size the electronics shelf was checked against, and
-  the mounting holes are on its posts
+  the four mounting holes are where its posts are (`params.py`), read
+  back from the plotted outline and drill files.
 
-[`pcbfaults.py`](../cad/pcbfaults.py) shows that these checks can fail. It
-breaks a copy of the files one fault at a time: each of the 240 routed
-track pieces removed in turn, a track across each of the 86 pairs of
-neighbouring pins of different nets, across the two pads of each
-resistor, capacitor and diode and across each way of each switch, a track stopping
-just short of the next pin, thin tracks, small pads, a pad on the wrong
-side, holes moved, missing or added, paste missing, too large or in the
-wrong place, a gap in the outline, mask and labels in the wrong place, on
-the top and on the solder side. All 48 faults are caught. Track pieces whose
-copper is there twice (drawn again by the ground fill, by another
-connection of the same net, or on the other side between the same two
-holes) change nothing when removed, and the script reports them apart. The
-ground fill's rows and the teardrops are not removed one by one: they
-overlap other copper of their net, so each is there to spare.
+GitHub runs the same checks on every push, in KiCad's own container
+(`kicad/kicad:10.0`).
+
+Until revision 6 the board was written by a Python script, `pcb.py`, and
+checked by `pcbcheck.py`, which read the written files back and compared
+them with the wire table in [`board.py`](../cad/board.py): every
+connection made, no two nets touching, every pin in a plated hole of the
+right size, solder paste on exactly the 28 surface-mount pads, the motor
+supply 2 mm wide all the way. `pcbfaults.py` broke the files one fault at
+a time (48 kinds) to show those checks fail when they should. Revision 7's
+tracks, pads and holes were written from that same layout one last time,
+after the last time it passed them; its ground fill and teardrops are
+KiCad's, and were never read by those checks. The scripts are retired (they are in the history of the repository), and KiCad's
+checks with the schematic parity check take their place.
 
 Revision 2's files were also opened in [tracespace view](https://tracespace.io/view/),
-a Gerber viewer that shares no code with this project, which recognised
-every file as the right layer and drew both sides as this project's own
-pictures do. The files of revisions 3 to 6 come from the same writer but
-**have not been opened in an outside viewer**: the board house's preview is the first
-one.
+a Gerber viewer that shares no code with this project. Revision 7's files
+are KiCad's own plots and **have not been opened in an outside viewer**:
+the board house's preview is the first one.
 
 What has **not** been done:
 
 - No board has been made, soldered or powered, by hand or by an
   [assembly service](#order-it-assembled).
-- The Gerber files have not been through the design rule check of a PCB
-  program. The same board as a KiCad project ([`hardware/kicad/`](../kicad/))
-  passes KiCad 10's design rule check (with the schematic parity check)
-  and electrical rules check with no errors, and the copper,
-  paste, silkscreen and drill files that KiCad plots from it pass
-  `pcbcheck.py`; the files to order are still the ones here. The DRC's
-  only warnings are about 200 "dangling track" ones: the ground fill is
-  made of overlapping rows of track, which KiCad counts as joined only
-  where one ends on another.
 - The switch settings for DRV8825 and TMC2209 follow the drivers' data
   sheets and have not been tried.
 - Whether a driver sits fully in its sockets over the switch has only
@@ -571,17 +560,19 @@ What has **not** been done:
 
 ## Change it
 
-The board follows `board.py`. After moving a part or a wire there, or
-changing a track width or a clearance at the top of `pcb.py`:
+Open [`hardware/kicad/balance-bot.kicad_pro`](../kicad/) in KiCad 10 and
+change the board there: the schematic for parts and their fields, the PCB
+editor for places, tracks and zones (Tools > Update PCB from Schematic
+keeps the two in step). When the copper changes, raise the revision in
+the board's title block (File > Page Settings): it is printed on the board
+and is part of the files' names. Then write every file here again:
 
 ```sh
-hardware/cad/.venv/bin/python hardware/cad/pcb.py         # the files, the checks, the pictures, the assembly files
-hardware/cad/.venv/bin/python hardware/cad/pcbfaults.py   # the checks checked, about a minute
-hardware/cad/.venv/bin/python hardware/cad/pcb3d.py       # the two 3D pictures
-hardware/cad/.venv/bin/python hardware/cad/kicad.py       # the KiCad project in hardware/kicad/
+python3 hardware/kicad/export.py                # checks, Gerbers, zip, assembly files, pictures (about 30 s)
+python3 hardware/kicad/export.py --check-only   # the checks alone
 ```
 
-`hardware/cad/build.py` runs the first of these as part of the full build.
-The same input gives the same files, byte for byte, so `git diff` shows
-what a change did. When the copper changes, raise `REV` in `pcb.py`: it is
-printed on the board and is part of the files' names.
+It needs only KiCad 10 (`kicad-cli`) and Python 3. The pictures are
+KiCad's renders, so they change when KiCad's 3D models do; the Gerber
+files carry the date they were plotted, so `git diff` shows them changed
+on every run.
