@@ -670,36 +670,74 @@ class DemoRobot {
 // simulator page that is open at the same time, on any device, and falls back
 // to the stand-in when there is none. The server says which with
 // {"t":"sim","on":0|1}; everything else is the robot's protocol.
-function linkSimulator(standIn) {
+let standIn = null;
+// Hands the controls to the simulator behind `port`, or back to the stand-in.
+function useSimulator(port, on) {
+  if (on === simulator && (on ? socket === port : true)) return;
+  simulator = on;
+  socket = on ? port : null;
+  demo = on ? null : standIn;
+  params.clear(); paramsDirty = true;   // the two have different parameter lists
+  lastMessage = performance.now();
+  setLink(true);
+  if (on) send('get'); else standIn.sendParams();
+  toast(on ? 'Driving the simulator' : 'Simulator closed. Back to the demo');
+}
+
+function linkSimulator() {
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  const use = (on) => {
-    if (on === simulator && (on ? socket === ws : true)) return;
-    simulator = on;
-    socket = on ? ws : null;
-    demo = on ? null : standIn;
-    params.clear(); paramsDirty = true;   // the two have different parameter lists
-    lastMessage = performance.now();
-    setLink(true);
-    if (on) send('get'); else standIn.sendParams();
-    toast(on ? 'Driving the simulator' : 'Simulator closed. Back to the demo');
-  };
   ws.onmessage = (e) => {
     let m; try { m = JSON.parse(e.data); } catch (err) { return; }
-    if (m.t === 'sim') use(!!m.on);
+    if (m.t === 'sim') useSimulator(ws, !!m.on);
     else if (socket === ws) { lastMessage = performance.now(); handle(e.data); }
   };
-  ws.onclose = () => { if (socket === ws) use(false); setTimeout(() => linkSimulator(standIn), 2000); };
+  ws.onclose = () => { if (socket === ws) useSimulator(ws, false); setTimeout(linkSimulator, 2000); };
   ws.onerror = () => ws.close();
+}
+
+// On a plain web host (the project's site) there is no such server. There
+// this page drives a simulator page that is open in the same browser: the
+// two find each other over a BroadcastChannel. The remote asks once a second
+// whether a simulator is there, and the one that answers is the robot.
+function linkTab() {
+  if (!window.BroadcastChannel) return;
+  const channel = new BroadcastChannel('balance-bot'), id = Math.random().toString(36).slice(2);
+  let heard = -1e9;
+  const port = {
+    readyState: 1,
+    send: (text) => channel.postMessage({ from: 'remote', id, text }),
+    close: () => useSimulator(port, false),
+  };
+  channel.onmessage = (e) => {
+    const m = e.data;
+    if (!m || m.from !== 'sim') return;
+    if (m.bye) { useSimulator(port, false); return; }
+    heard = lastMessage = performance.now();
+    const same = socket === port;
+    useSimulator(port, true);
+    if (same && m.claim) { params.clear(); paramsDirty = true; send('get'); }   // another window took over
+    if (typeof m.text === 'string' && socket === port) handle(m.text);
+  };
+  const ask = () => {
+    channel.postMessage({ from: 'remote', id });
+    if (socket === port && performance.now() - heard > 2500) useSimulator(port, false);
+  };
+  setInterval(ask, 1000);
+  ask();
+  addEventListener('pagehide', () => channel.postMessage({ from: 'remote', id, bye: 1 }));
 }
 
 if (isRobot) connect();
 else {
-  demo = new DemoRobot(); setLink(true);
-  const standIn = demo;
-  // Only tools/serve.py answers /link. Anywhere else this stays the demo.
-  const findLink = (tries) => fetch('/link').then((r) => (r.ok ? r.json() : null))
-    .then((link) => { if (link && link.relay) linkSimulator(standIn); })
-    .catch(() => { if (tries > 0 && location.protocol.startsWith('http')) setTimeout(() => findLink(tries - 1), 3000); });
+  demo = standIn = new DemoRobot(); setLink(true);
+  // Only tools/serve.py answers /link. Anywhere else the simulator can only
+  // be in this browser.
+  const findLink = (tries) => fetch('/link').then((r) => (r.ok ? r.json() : null)).then(
+    (link) => { if (link && link.relay) linkSimulator(); else linkTab(); },
+    () => {
+      if (!location.protocol.startsWith('http')) return;
+      if (tries > 0) setTimeout(() => findLink(tries - 1), 3000); else linkTab();
+    });
   findLink(5);
 }
 </script>

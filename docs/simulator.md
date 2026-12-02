@@ -17,7 +17,8 @@ python3 tools/serve.py
 
 then open `http://localhost:8730/simulator/`. Any static file server shows
 the simulator as well (`python3 -m http.server 8730`); this one also
-connects it to the remote.
+connects it to a remote on another device. The project's site has it
+running at <https://bagobor.github.io/esp32-balance-bot/simulator/>.
 
 ## Drive it with the remote
 
@@ -37,6 +38,12 @@ under "Drive it with the remote" (`http://<this computer>:8730/remote/`).
   looked at last. The others say so, and a click on that line takes over.
 - The simulator keeps running while its window is covered or in the
   background, as long as a remote is connected.
+
+Without that server (on the project's site, or behind any static file
+server) the remote still drives the simulator, as long as both are open in
+the same browser: put the two windows side by side. A phone cannot reach a
+simulator on another device that way, and the remote on its own drives its
+stand-in.
 
 The server listens on your whole local network so that a phone can reach
 it and asks for no password: anyone in your network can drive the

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#e6eaee">
+<title>ESP32 balance bot: a self-balancing robot to print, build and drive</title>
+<meta name="description" content="A two-wheeled self-balancing robot with an ESP32-S3 and two NEMA 17 stepper motors. Firmware, printable parts, wiring, a phone remote and a browser simulator.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+</head>
+<body class="front">
+{{header}}
+<main>
+
+<section class="hero">
+  <div>
+    <h1>ESP32 balance bot</h1>
+    <p class="lead">A two-wheeled self-balancing robot you can print, build in an evening and drive from your phone. An ESP32-S3 reads an MPU6050 and drives two NEMA 17 stepper motors through ordinary step and direction drivers.</p>
+    <p class="actions">
+      <a class="button" href="simulator/">Drive it in the simulator</a>
+      <a class="button plain" href="#build">Build one</a>
+    </p>
+    <a class="lights" href="docs/firmware.html#what-the-lights-say">
+      <span class="channel" aria-hidden="true"><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i></span>
+      <span class="letters" aria-hidden="true"><b>ML</b><b>RC</b><b>ST</b><b>BAT</b><b>MR</b></span>
+      <span class="says">Five lights on top say what the robot is doing: each motor, the remote, the state and the battery. Here it starts up, waits to be stood upright, then balances and drives off. What every colour means</span>
+    </a>
+  </div>
+  <img class="robot" src="docs/img/assembly.png" width="1600" height="1200" alt="The robot: two printed side plates, three shelves for the motors' electronics, the battery and the switch, and two printed wheels">
+</section>
+
+<section id="try">
+  <h2>Try it before building</h2>
+  <p class="measure">The simulator runs the same controller source as the firmware, compiled to WebAssembly, against a model of this robot: its masses, the stepper motors' torque limit, sensor noise. Drive it, shove it, weaken the motors, change the gains, and copy the ones you like to the real robot.</p>
+  <div class="try">
+    <figure>
+      <a class="shot" href="simulator/"><img src="docs/img/simulator.png" alt="The simulator: the robot balancing on a floor grid, with its gains and a plot of tilt and speed beside it" loading="lazy"></a>
+      <figcaption><a href="simulator/">Open the simulator</a> It works with a keyboard, a mouse or a touch screen. <a href="docs/simulator.html">What it models</a></figcaption>
+    </figure>
+    <figure class="phone">
+      <a class="shot" href="remote/"><img src="docs/img/remote.png" alt="The phone remote: tilt gauge, joystick and a Stop button" loading="lazy"></a>
+      <figcaption><a href="remote/">Open the remote</a> The page the robot itself serves to your phone. Open it beside the simulator in the same browser and it drives the simulated robot; on its own it drives a simple stand-in.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="build">
+  <h2>Build one</h2>
+  <div class="build">
+    <div>
+      <ol class="steps">
+        <li><a href="hardware/BOM.html">Order the parts and print the models</a><span>About thirty bought parts and six printed ones. No supports, and everything fits a 180 mm bed.</span></li>
+        <li><a href="docs/wiring.html">Solder the board</a><span>One 50 × 70 mm perfboard, drawn hole by hole, with the power lines checked.</span></li>
+        <li><a href="docs/assembly.html">Put it together</a><span>Five illustrated steps and one size of screw for the frame.</span></li>
+        <li><a href="docs/firmware.html">Flash and start it</a><span>One PlatformIO command, then hold the robot upright until it takes over.</span></li>
+      </ol>
+      <pre><code>cd firmware
+pio run -t upload</code></pre>
+    </div>
+    <a href="docs/assembly.html"><img class="drawing" src="docs/img/exploded.png" alt="Exploded view of the robot with its parts numbered" loading="lazy"></a>
+  </div>
+</section>
+
+<section id="does">
+  <h2>What it does</h2>
+  <ul class="does">
+    <li>Balances on the spot, holds its position against pushes, drives at up to 0.6 m/s and turns in place.</li>
+    <li>Opens its own WiFi network. Join it with a phone, open <code>192.168.4.1</code>, and you get a joystick, a live tilt gauge, battery voltage and a big Stop button. Keyboards and game controllers work too.</li>
+    <li>Every robot makes up its own WiFi password, and other web pages cannot take the controls. <a href="docs/firmware.html#who-can-drive-it">Who can drive it</a></li>
+    <li>All gains are adjustable from the remote while it balances, and stored on the robot.</li>
+    <li>Starts only when held upright, switches the motors off when it falls, stops driving when the remote goes quiet, and protects the battery.</li>
+    <li>One controller, three places: the same source is linked into the firmware, the tests and the simulator, so what you tune in the browser is what runs on the robot.</li>
+  </ul>
+</section>
+
+<section id="guides">
+  <h2>Guides</h2>
+  <ul class="index">{{guides}}</ul>
+</section>
+
+<section id="parts">
+  <h2>Printed parts</h2>
+  <div class="build">
+    <div>
+      <p>Six parts, generated from Python with CadQuery and checked on every build: watertight, no collisions, screws the right length. Two side plates, three shelves, two wheels and two TPU tyres make one robot.</p>
+      <ul class="index files">{{parts}}</ul>
+      <p>The <a href="{{github}}/tree/{{branch}}/hardware/step">STEP files</a> and the <a href="hardware/cad/">CAD source</a> are in the repository: change a dimension and rebuild.</p>
+    </div>
+    <a href="docs/img/parts_plate.png"><img class="drawing" src="docs/img/parts_plate.png" alt="The printed parts as they lie on the print bed" loading="lazy"></a>
+  </div>
+</section>
+
+<section id="status" class="notes">
+  <div>
+    <h2>Where it stands</h2>
+    <p>The firmware builds, the controller passes its tests against the physics model, and the printed parts pass the CAD checks. The design has <strong>not yet been built and driven as hardware</strong>: the default gains come from the simulator and the parts have not been test-printed. Expect to trim a gain or a hole size on the first build, and please <a href="{{github}}/issues">open an issue</a> with what you find.</p>
+  </div>
+  <div>
+    <h2>Safety</h2>
+    <p>A 3S LiPo can deliver enough current to start a fire. Fit the fuse, never leave a charging battery unattended, and keep the low-voltage cut-off enabled. The robot is light, but it moves on its own: first tests belong on the floor, away from stairs and table edges.</p>
+  </div>
+</section>
+
+</main>
+{{footer}}
+</body>
+</html>

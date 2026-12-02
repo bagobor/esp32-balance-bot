@@ -1,4 +1,5 @@
-# Publishes the simulator (and a demo of the remote) to GitHub Pages.
+# Publishes the project's site to GitHub Pages: the front page, every guide,
+# the printable parts, the simulator and the remote (tools/site.py builds it).
 # Pages needs a public repository on the free plan, so this is skipped while
 # the repository is private. Set Settings -> Pages -> Source to "GitHub Actions".
 name: Pages
@@ -6,7 +7,14 @@ name: Pages
 on:
   push:
     branches: [main]
-    paths: ["simulator/**", "remote/**", ".github/workflows/pages.yml"]
+    paths:
+      - "site/**"
+      - "docs/**"
+      - "hardware/**"
+      - "simulator/**"
+      - "remote/**"
+      - "tools/site.py"
+      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:
@@ -27,14 +35,16 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Collect the site
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the site
         run: |
-          mkdir -p site/remote
-          cp -r simulator/. site/
-          cp remote/index.html site/remote/index.html
+          pip install "markdown-it-py>=3,<5"
+          python3 tools/site.py
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: _site
       - id: deploy
         uses: actions/deploy-pages@v4

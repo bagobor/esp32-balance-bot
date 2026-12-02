@@ -9,6 +9,10 @@ stepper motors through ordinary step/direction drivers.
   <img src="docs/img/remote.png" alt="The phone remote: tilt gauge, joystick, stop button" width="24%">
 </p>
 
+**[bagobor.github.io/esp32-balance-bot](https://bagobor.github.io/esp32-balance-bot/)**
+has the simulator and the remote to try in the browser, and every guide
+below as a web page.
+
 The repository holds everything:
 
 | | |
@@ -55,9 +59,10 @@ python3 tools/serve.py
 
 then open `http://localhost:8730/simulator/`. Open `/remote/` in a second
 window, or on a phone in the same WiFi network, and the remote drives the
-simulated robot ([how](docs/simulator.md#drive-it-with-the-remote)). When
-this repository is public, the Pages workflow also publishes the simulator
-and a demo of the remote at `https://bagobor.github.io/esp32-balance-bot/`.
+simulated robot ([how](docs/simulator.md#drive-it-with-the-remote)). Both also run on the
+project's site, with nothing to install:
+[simulator](https://bagobor.github.io/esp32-balance-bot/simulator/),
+[remote](https://bagobor.github.io/esp32-balance-bot/remote/).
 
 ## Build one
 
@@ -84,6 +89,8 @@ remote/      the remote-control page (one HTML file, packed into the firmware)
 simulator/   the browser simulator
 hardware/    parts list, STL and STEP files, CadQuery source
 tools/       serve.py: local server that connects the simulator and the remote
+             site.py: builds the web site from site/, the guides and the two pages
+site/        the site's front page, page template and stylesheet
 docs/        guides and pictures
 ```
 
@@ -93,6 +100,13 @@ runs on the robot.
 
 ```bash
 cmake -S core -B core/build && cmake --build core/build && ctest --test-dir core/build
+```
+
+The web site is built from this repository as well, and the build fails on
+a link that leads nowhere:
+
+```bash
+pip install markdown-it-py && python3 tools/site.py
 ```
 
 ## Status

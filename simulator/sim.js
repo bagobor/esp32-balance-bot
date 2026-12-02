@@ -675,6 +675,20 @@ async function main() {
     });
   }
 
+  function heardRemote(text) {
+    hear(text);
+    // A page that is not on screen gets no animation frames. Messages still
+    // arrive (a remote sends twenty a second), so they keep the simulation
+    // going.
+    if (document.hidden || performance.now() - lastPaint > 150) {
+      const now = performance.now(), dt = Math.min(0.05, (now - lastFrame) / 1000);
+      if (dt < 0.01) return;
+      lastFrame = now;
+      if (timeScale > 0) st = advance(dt * timeScale);
+      report();
+    }
+  }
+
   function linkRemote(link) {
     const address = link.addresses && link.addresses[0];
     const url = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && address
@@ -685,19 +699,7 @@ async function main() {
     const connect = () => {
       const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/sim`);
       remote.socket = socket;
-      socket.onmessage = (e) => {
-        hear(String(e.data));
-        // A page that is not on screen gets no animation frames. Messages still
-        // arrive (a remote sends twenty a second), so they keep the simulation
-        // going.
-        if (document.hidden || performance.now() - lastPaint > 150) {
-          const now = performance.now(), dt = Math.min(0.05, (now - lastFrame) / 1000);
-          if (dt < 0.01) return;
-          lastFrame = now;
-          if (timeScale > 0) st = advance(dt * timeScale);
-          report();
-        }
-      };
+      socket.onmessage = (e) => heardRemote(String(e.data));
       // With several simulator windows open, the remote drives the one on
       // screen: a window that is being drawn says so when it connects.
       socket.onopen = () => setTimeout(() => { if (performance.now() - lastPaint < 300) claim(); }, 300);
@@ -710,10 +712,60 @@ async function main() {
     $('remote-state').addEventListener('click', claim);
     connect();
   }
-  // Only tools/serve.py answers /link. Anywhere else the page works alone.
-  const findLink = (tries) => fetch('/link').then((r) => (r.ok ? r.json() : null))
-    .then((link) => { if (link && link.relay) linkRemote(link); })
-    .catch(() => { if (tries > 0 && location.protocol.startsWith('http')) setTimeout(() => findLink(tries - 1), 3000); });
+
+  // On a plain web host (the project's site) there is no such server. There a
+  // remote page that is open in the same browser finds this one over a
+  // BroadcastChannel: it asks once a second, and the simulator window that is
+  // the one being driven answers.
+  function linkTab() {
+    if (!window.BroadcastChannel) return;
+    const channel = new BroadcastChannel('balance-bot');
+    const remotes = new Map();   // a remote's id -> when it was last heard
+    let driven = true, shown = 0;
+    remote.socket = { readyState: 1, send: (text) => { if (driven) channel.postMessage({ from: 'sim', text }); } };
+    const count = () => {
+      const now = performance.now();
+      for (const [who, when] of remotes) if (now - when > 2500) remotes.delete(who);
+      const n = driven ? remotes.size : remotes.size ? -1 : 0;
+      if (n !== shown) { shown = n; hear(`remotes,${n}`); }
+    };
+    // With several simulator windows open, the remote drives the one that
+    // was opened or looked at last.
+    const claim = () => {
+      if (driven) return;
+      driven = true;
+      channel.postMessage({ from: 'sim', claim: 1 });
+      count();
+    };
+    channel.onmessage = (e) => {
+      const m = e.data;
+      if (!m) return;
+      if (m.from === 'sim') { if (m.claim) { driven = false; count(); } return; }
+      if (m.from !== 'remote') return;
+      if (m.bye) remotes.delete(m.id); else remotes.set(m.id, performance.now());
+      count();
+      if (!driven) return;
+      if (typeof m.text === 'string') heardRemote(m.text);
+      else channel.postMessage({ from: 'sim' });   // "is a simulator there?"
+    };
+    channel.postMessage({ from: 'sim', claim: 1 });
+    setInterval(count, 1000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) claim(); });
+    window.addEventListener('focus', claim);
+    $('remote-state').addEventListener('click', claim);
+    window.addEventListener('pagehide', () => { if (driven) channel.postMessage({ from: 'sim', bye: 1 }); });
+    $('remote-how').lastChild.textContent = ' in another window of this browser. It drives this robot the way it would drive the real one.';
+    $('remote-link').hidden = false;
+  }
+
+  // Only tools/serve.py answers /link. Anywhere else a remote can only be in
+  // this browser.
+  const findLink = (tries) => fetch('/link').then((r) => (r.ok ? r.json() : null)).then(
+    (link) => { if (link && link.relay) linkRemote(link); else linkTab(); },
+    () => {
+      if (!location.protocol.startsWith('http')) return;
+      if (tries > 0) setTimeout(() => findLink(tries - 1), 3000); else linkTab();
+    });
   findLink(5);
 
   function frame(now) {
