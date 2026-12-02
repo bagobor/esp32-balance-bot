@@ -21,6 +21,7 @@ source file, a folder) goes to the repository on GitHub.  The build fails on
 a link or an anchor that leads nowhere.
 """
 import argparse
+import hashlib
 import html
 import os
 import posixpath
@@ -174,6 +175,24 @@ def guide_menu(page, headings):
     return "<ul>" + "".join(rows) + "</ul>"
 
 
+def versioned(out):
+    """Give every picture a page links to its content's hash, so that a browser
+    fetches it again when it changes instead of showing the copy it keeps."""
+    pictures = re.compile(r'((?:href|src)=")([^":#?]+\.(?:png|jpe?g|svg|webp|gif))"', re.I)
+    for page in sorted(out.rglob("*.html")):
+        name = page.relative_to(out).as_posix()
+        if name.startswith(("simulator/", "remote/")):
+            continue
+
+        def stamp(m):
+            file = out / posixpath.normpath(posixpath.join(posixpath.dirname(name), m[2]))
+            if not file.is_file():
+                return m[0]                                 # check_links reports it
+            return f'{m[1]}{m[2]}?v={hashlib.sha1(file.read_bytes()).hexdigest()[:10]}"'
+
+        page.write_text(pictures.sub(stamp, page.read_text(encoding="utf-8")), encoding="utf-8")
+
+
 def check_links(out, anchors):
     """Every relative link and picture in the built pages must lead somewhere."""
     wrong = []
@@ -185,6 +204,7 @@ def check_links(out, anchors):
             if re.match(r"^([a-z][a-z0-9+.-]*:|//)", href, re.I):
                 continue
             path, _, anchor = href.partition("#")
+            path = path.partition("?")[0]
             target = posixpath.normpath(posixpath.join(posixpath.dirname(name), path)) if path else name
             if target == ".":
                 target = "index.html"
@@ -242,6 +262,7 @@ def main():
         "header": header, "footer": footer, "guides": guides, "parts": parts, "github": GITHUB, "branch": BRANCH,
     }), encoding="utf-8")
     (out / ".nojekyll").write_text("")
+    versioned(out)
 
     wrong = check_links(out, anchors)
     if wrong:
