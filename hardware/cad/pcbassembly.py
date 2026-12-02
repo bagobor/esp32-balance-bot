@@ -6,10 +6,11 @@ sample, and a drawing that shows where each part goes and which way round.
 There is no placement file: every part has wire leads, and those are placed
 by hand.
 
-Soldered in are the sockets, the pin headers, the resistors, the diode and
-the capacitors.  The boards that plug in or have no maker's part number (the
-ESP32 board, the drivers, the IMU, the 5 V converter) and the battery wires
-are left to whoever builds the robot.
+Soldered in are the sockets, the pin headers, the resistors, the diode, the
+capacitors, the terminal block and the fuse holder.  The boards that plug in
+or have no maker's part number (the ESP32 board, the drivers, the IMU, the
+5 V converter), the fuse and the wires in the terminal block are left to
+whoever builds the robot.
 
     python pcbassembly.py [--out DIR]       # after pcb.py has written the board
 """
@@ -48,11 +49,16 @@ KINDS = {
     "C3": Kind("KEMET", "C410C104K5R5TA", "Ceramic capacitor 100 nF 50 V X7R",
                "Axial, 4.3 x 2.5 mm", 0.51, 4.32, 2.5),
     "D1": Kind("onsemi", "1N5819G", "Schottky diode 1 A 40 V", "DO-41, axial", 0.86, 5.2, 2.7),
+    "terminal": Kind("Phoenix Contact", "1984633", "Screw terminal block, 4 way, 3.5 mm pitch",
+                     "1 x 4, 3.5 mm pitch, horizontal", 0.9, 0, 0),
+    "fuseholder": Kind("Keystone Electronics", "3557-2", "Holder for an ATO/ATC blade fuse, 30 A",
+                       "4 pins, 13.5 x 3.4 mm", math.hypot(1.57, 0.41), 0, 0),
 }
 RESISTOR = Kind("YAGEO", "MFR-12FTF52-{}", "Resistor {} 1 % 1/6 W, metal film",
                 "Axial, 3.4 x 1.9 mm", 0.45, 3.4, 1.9)
 BEND = 1.0                                      # from a flat part's body to the bend of its lead
 FIT = 0.08                                      # a hole may come out this much smaller than drawn
+CLEAR_BLOCK = 0.5                               # around the terminal block, the fuse holder and the fuse
 
 Part = namedtuple("Part", "ref kind holes note fit")
 Empty = namedtuple("Empty", "ref what holes box")
@@ -91,11 +97,15 @@ def parts():
         "long pins up: the IMU board is soldered onto them later")
     notes = {"can": "polarised: + lead in the square pad, marked + on the board",
              "D1": "polarised: stripe (cathode) at the square pad, as the bar on the board",
-             "upright": "stands upright, body over the round pad next to BAT+"}
+             "upright": "stands upright, body over the left one of its two pads"}
     for ref, _value, _use, a, b, fit in B.SMALL:
         kind = "can" if fit == "can" else ref if ref in KINDS else "resistor"
         note = notes.get(fit) or notes.get(ref) or ""
         out.append(Part(ref, kind, [pcb.at(a), pcb.at(b)], note, fit))
+    out.append(Part(f"J{n + 2}", "terminal", [B.POWER_PADS[pin] for pin in B.TERMINAL_PINS],
+                    "wire openings towards the board's edge", "block"))
+    out.append(Part("XF1", "fuseholder", [B.POWER_PADS[pin] for end in B.FUSE_ENDS for pin in end],
+                    "holder for the fuse F1; fits either way round", "block"))
     return out
 
 
@@ -110,8 +120,7 @@ def left_empty():
         Empty("U4", "MPU6050 board (GY-521), soldered onto J10 by the builder", [], B.imu_body()),
         Empty("U5", "5 V converter: holes IN+, IN-, OUT+, OUT- stay open",
               [pads[n] for n in ("IN+", "IN-", "OUT+", "OUT-")], B.CONVERTER),
-        Empty("BAT+", "battery wire: hole stays open", [pcb.at(B.BATTERY_PLUS[0])], None),
-        Empty("BAT-", "battery wire: hole stays open", [pcb.at(B.BATTERY_MINUS[0])], None),
+        Empty("F1", f"blade fuse ATO/ATC {B.FUSE_RATING[:-1]} A (Littelfuse 0287005.L), pushed into XF1 by the builder", [], None),
     ]
 
 
@@ -188,6 +197,35 @@ def check(gerbers, table):
                 "capacitor leads meet their holes",
                 f"{min(room)[0]:.2f} mm to spare at {min(room)[1]}", min(room)[0] >= 0))
 
+    def apart(a, b):
+        """Between two outlines seen from above, each (x0, x1, y0, y1) or
+        (x, y, radius): the gap, negative where they overlap."""
+        if len(a) == 3:
+            a, b = b, a
+        if len(b) == 3:
+            dx = max(a[0] - b[0], b[0] - a[1], 0.0)
+            dy = max(a[2] - b[1], b[1] - a[3], 0.0)
+            return math.hypot(dx, dy) - b[2]
+        dx, dy = max(a[0] - b[1], b[0] - a[1]), max(a[2] - b[3], b[2] - a[3])
+        return math.hypot(max(dx, 0.0), max(dy, 0.0)) if max(dx, dy) > 0 else max(dx, dy)
+
+    import params as P
+    blocks = {"the terminal block": B.terminal_body(), "the fuse holder": B.fuse_holder_body(), "the fuse": B.fuse_body()}
+    beside = {"the ESP32 board": B.esp_body(), "the ESP32 board's antenna": B.esp_antenna()}
+    beside.update({f"the {side} driver": B.driver_body(side) for side in B.DRIVER_COL})
+    beside.update({f"the screw's head at ({sx * P.PCB_HOLE_DX / 2:g}, {sy * P.PCB_HOLE_DY / 2:g})":
+                   (sx * P.PCB_HOLE_DX / 2, sy * P.PCB_HOLE_DY / 2, P.M3_HEAD_D / 2) for sx in (-1, 1) for sy in (-1, 1)})
+    for p in all_parts:
+        if p.fit == "can":
+            (ax, ay), (bx, by) = p.holes
+            beside[p.ref] = ((ax + bx) / 2, (ay + by) / 2, kind_of(p).across / 2)
+    gaps = [(apart(block, other), f"{name} to {what}")
+            for name, block in blocks.items() for what, other in beside.items()]
+    gaps.append((apart(blocks["the terminal block"], blocks["the fuse holder"]), "the terminal block to the fuse holder"))
+    out.append((f"terminal block, fuse holder and fuse stand clear of the boards that plug in, of the ESP32 board's "
+                f"antenna, the capacitors and the screws' heads (>= {CLEAR_BLOCK:g} mm, seen from above)",
+                f"{min(gaps)[0]:.2f} mm, {min(gaps)[1]}", min(gaps)[0] >= CLEAR_BLOCK - 1e-9))
+
     rows = list(csv.DictReader(io.StringIO(table)))
     fitted = [r for r in rows if r["Item #"]]
     listed = sorted(ref for r in fitted for ref in r["Designator"].split(","))
@@ -206,8 +244,8 @@ PAGE, INK, GREY, FAINT = (255, 255, 255), (28, 34, 40), (120, 128, 134), (226, 2
 BOARD = (236, 242, 236)
 COLOUR = {"socket22": (58, 88, 128), "socket8": (58, 88, 128), "pins8": (212, 148, 44), "pins4": (212, 148, 44),
           "pins3": (212, 148, 44), "can": (44, 120, 116), "C3": (226, 186, 70), "D1": (52, 56, 62),
-          "resistor": (196, 160, 118)}
-LIGHT_TEXT = {"socket22", "socket8", "can", "D1"}
+          "resistor": (196, 160, 118), "terminal": (62, 128, 84), "fuseholder": (52, 56, 62)}
+LIGHT_TEXT = {"socket22", "socket8", "can", "D1", "terminal", "fuseholder"}
 K = 20                                          # pixels per millimetre; drawn at twice that
 MARGIN = 5.0
 LABEL_AT = {"R3": (0.5 * B.PITCH, -1.0 * B.PITCH)}      # from the part's first hole, where its name does not fit inside
@@ -227,8 +265,8 @@ def drawing(gerbers, all_parts):
     notes = ["All parts on this side, the top (the side with the printing). Nothing on the bottom.",
              "C1, C2: + lead in the square pad, marked + here and on the board.   "
              "D1: stripe at the square pad, to the left.",
-             "R3 stands upright. J10: long pins up.",
-             "Dashed: not fitted. Leave the holes IN+, IN-, OUT+, OUT-, BAT+ and BAT- open.",
+             "R3 stands upright. J10: long pins up. J11: wire openings towards the board's edge.",
+             "Dashed: not fitted. Leave the holes IN+, IN-, OUT+ and OUT- open. No fuse in XF1.",
              "Do not cut or bridge the solder jumpers M1, M2, M3 and RS between the driver sockets."]
     row_h = 3.3
     below = 9.0 + row_h * (len(table) + 1) + 5.0 + row_h * len(empty) + 5.0 + row_h * len(notes)
@@ -294,6 +332,17 @@ def drawing(gerbers, all_parts):
                 text(p.ref, cx, cy + (2.6 if up else -2.6), 1.7, bold=True, halo=BOARD)
             else:
                 text(p.ref, cx - 3.2, cy, 1.7, bold=True, halo=BOARD)
+        elif p.fit == "block":
+            x0, x1, y0, y1 = B.terminal_body() if p.kind == "terminal" else B.fuse_holder_body()
+            box(x0, x1, y0, y1, fill=colour, outline=INK, width=int(0.12 * k))
+            for x, y in p.holes:
+                hole(x, y, 1.0, fill=FAINT)
+            if p.kind == "terminal":                        # the side the wires go in, and the name beside the pins
+                wx = B.terminal_face(1.2)
+                d.line([px(wx, y0), px(wx, y1)], fill=INK, width=int(0.12 * k))
+                text(p.ref, (ax + B.TERMINAL_WIRES * 1.0 + wx) / 2, cy, 1.4, fill=ink, bold=True)
+            else:
+                text(p.ref, cx, cy, 1.6, fill=ink, bold=True)
         elif p.fit == "can":
             (ox, oy), r = px(cx, cy), kind.across / 2 * k
             d.ellipse([ox - r, oy - r, ox + r, oy + r], fill=colour, outline=INK, width=int(0.12 * k))
@@ -326,7 +375,7 @@ def drawing(gerbers, all_parts):
             x0, x1, y0, y1 = e.box
             fx, fy = place[e.ref]
             text(f"{e.ref}\nnot fitted", x0 + (x1 - x0) * fx, y0 + (y1 - y0) * fy, 1.5, fill=GREY)
-        else:
+        elif e.holes:
             x, y = e.holes[0]
             text(e.ref, x - 2.4, y, 1.4, fill=GREY, anchor="rm")
     for name, (x, y) in B.CONVERTER_PADS.items():

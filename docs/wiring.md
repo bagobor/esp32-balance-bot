@@ -21,7 +21,9 @@ drives.
   charger, outside the robot.
 - **Fuse**: an inline 5 A fuse right at the battery lead, before anything
   else. A shorted LiPo delivers enough current to start a fire. The robot
-  draws well under 3 A, so 5 A never blows in normal use.
+  draws well under 3 A, so 5 A never blows in normal use. The
+  [board made to order](#the-board-made-to-order) has a holder for a 5 A
+  blade fuse on it instead.
 - **Switch**: the rocker switch in the top shelf switches battery +. These
   switches are rated for mains AC, not for DC; at 12 V and a few amps that
   is fine, but switch on and off with the robot at rest, not while it
@@ -210,19 +212,26 @@ the board to the left.
 
 ![The circuit board from above](img/pcb_top.png)
 
+![The circuit board as a 3D model, with the fuse in its holder](img/pcb_3d.png)
+
 Instead of wiring a perfboard you can have the board made: two layers,
-74 × 54 mm, the same parts in the same places and no wires to solder. The
+82 × 54 mm, the same parts in the same places and no wires to solder. The
 [circuit board page](../hardware/pcb/README.md) has the files to upload,
 the settings to choose and what has been checked, and the parts list and
 drawing for [ordering it with most parts soldered in](../hardware/pcb/README.md#order-it-assembled).
-Three things differ from the description above:
+Four things differ from the description above:
 
 - The 39 wires are tracks. Solder the parts in the same order and skip
   step 4.
 - The driver type is set by cutting solder jumpers under each driver, as
   listed [below](#stepper-drivers), not by leaving wires out.
-- Each battery wire has one hole, marked `BAT+` and `BAT-`. The corner
-  holes are already 3.2 mm.
+- The battery and the switch are screwed into a terminal block at the
+  front left: battery + into `B+`, the switch's two wires into the two
+  `SW` terminals, battery − into `B-`. Nothing is soldered to the board's
+  edge.
+- The fuse is a 5 A blade fuse (ATO/ATC, the common car fuse) in a holder
+  at the front right, between `B+` and the switch. Leave the inline fuse
+  holder out. The corner holes are already 3.2 mm.
 
 The board has not been manufactured yet. The perfboard asks for more
 soldering but nothing has to be ordered and waited for.

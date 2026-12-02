@@ -74,7 +74,9 @@ def perfboard():
     x0, x1, y0, y1 = B.esp_body()
     yc = (y0 + y1) / 2
     out.append((box(x0, x1, y0, y1, up, up + 1.6).val(), "module"))
-    out.append((box(x1 - 25.5, x1, yc - 9, yc + 9, up + 1.6, up + 4.8).val(), "steel"))     # radio module
+    ax0, ax1, ay0, ay1 = B.esp_antenna()                                                     # radio module: its can,
+    out.append((box(ax1 - B.ESP_MODULE[0], ax0, ay0, ay1, up + 1.6, up + 4.8).val(), "steel"))
+    out.append((box(ax0, ax1, ay0, ay1, up + 1.6, up + 2.4).val(), "black"))                 # and the antenna beyond the board
     for sy in (-1, 1):                                                                       # USB sockets
         yu = yc + sy * B.ESP_USB_OFFSET
         out.append((box(x0 - 1.0, x0 + 4.6, yu - 3.75, yu + 3.75, up + 1.6, up + 4.3).val(), "steel"))

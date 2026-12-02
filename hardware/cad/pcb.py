@@ -10,7 +10,10 @@ of the soldered wires.  What differs from the perfboard:
 
   - the outline is larger (params.FAB_PCB_L x FAB_PCB_W), so that the four
     M3 holes, which stay where the printed posts are, have board around them
-  - one hole each for the two battery wires
+  - the battery lead and the switch's two wires are screwed into a terminal
+    block, and the fuse stands in a holder on the board, between the two:
+    board.power_links() in place of the wires from the perfboard's battery
+    holes.  The board is longer than the perfboard for them
   - the step-size pins and the RESET-SLEEP link of each driver go through a
     solder jumper, closed as made, so the three kinds of driver in
     docs/wiring.md are a matter of cutting a jumper instead of leaving a
@@ -39,7 +42,7 @@ import params as P  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 NAME = "balance-bot"
-REV = "1"
+REV = "2"
 
 # -- the board (mm, origin at its centre, robot axes: +Y is the front) --------
 L, W = P.FAB_PCB_L, P.FAB_PCB_W
@@ -66,7 +69,9 @@ PAD_LEAD = (0.8, 1.6)           # resistors, the small capacitor
 PAD_CAN = (0.8, 1.8)            # electrolytic capacitors
 PAD_DIODE = (1.1, 2.0)
 PAD_CONVERTER = (1.2, 2.4)
-PAD_BATTERY = (1.6, 3.2)
+PAD_TERMINAL = (1.2, 2.4)       # the terminal block: 0.9 mm pins
+PAD_FUSE = (1.8, 3.0)           # the fuse holder: flat pins 1.57 x 0.41.  Its maker draws 1.6 mm holes;
+                                # larger here, so that a hole made small still takes the pin's corners
 
 # -- routing grid ---------------------------------------------------------------
 G = B.PITCH / 4                 # routing grid
@@ -142,8 +147,9 @@ def pads():
         add(at((B.IMU_COL + i, B.IMU_ROW)), PAD_HEADER, f"IMU {pin}", square=i == 0)
     for i, (row, pin) in enumerate(zip(B.STRIP_ROWS, B.STRIP_PINS)):
         add(at((B.STRIP_COL, row)), PAD_HEADER, f"strip {pin}", square=i == 0)
-    add(at(B.BATTERY_PLUS[0]), PAD_BATTERY, "battery +", square=True)
-    add(at(B.BATTERY_MINUS[0]), PAD_BATTERY, "battery -")
+    for name, pos in B.POWER_PADS.items():
+        add(pos, PAD_TERMINAL if name in B.TERMINAL_PINS else PAD_FUSE, B.POWER_NAMES[name],
+            square=name == B.TERMINAL_PINS[0])
     for ref, _value, _use, a, b, fit in B.SMALL:
         kind = PAD_CAN if fit == "can" else PAD_DIODE if ref.startswith("D") else PAD_LEAD
         add(at(a), kind, f"{ref} a", square=fit == "can" or ref.startswith("D"))
@@ -164,14 +170,11 @@ def _part_hole(ref, first=True):
 
 
 def _terminal(point):
-    """The pads a wire of board.links() ends on here: one, or the three of a
-    driver's 3.3 V rail when the wire ends on one of its step-size pins."""
+    """The pads a wire of board.links() or board.power_links() ends on here:
+    one, or the three of a driver's 3.3 V rail when the wire ends on one of
+    its step-size pins."""
     if isinstance(point, str):
-        return (key(B.CONVERTER_PADS[point]),)
-    if point in B.BATTERY_PLUS:
-        return (key(at(B.BATTERY_PLUS[0])),)
-    if point in B.BATTERY_MINUS:
-        return (key(at(B.BATTERY_MINUS[0])),)
+        return (key(B.CONVERTER_PADS[point] if point in B.CONVERTER_PADS else B.POWER_PADS[point]),)
     for label, _side, holes, _pa, pb, _size in jumpers():
         if label != "RS" and point in holes:
             side = _side
@@ -180,48 +183,48 @@ def _terminal(point):
 
 
 def wires():
-    """The tracks to route, from board.links(): (kind of net, width, pads at
-    one end, pads at the other), widest first."""
-    d = B.driver_hole
-    motor = {B.BATTERY_PLUS[0], B.BATTERY_PLUS[1], B.BATTERY_PLUS[3], *B.BATTERY_MINUS,
-             _part_hole("C1"), _part_hole("C1", False), _part_hole("C2"), _part_hole("C2", False),
-             *(d(side, pin) for side in B.DRIVER_COL for pin in ("VMOT", "GND"))}
+    """The tracks to route: (kind of net, width, pads at one end, pads at the
+    other).  First the battery's way, board.power_links(), in its own order,
+    then board.links() without the wires from the perfboard's battery holes,
+    shortest first."""
     small = {hole for ref in ("R3", "R4", "C3") for hole in (_part_hole(ref), _part_hole(ref, False))}
-    out, seen = [], set()
+    first, rest, seen = [], [], set()
 
-    def add(cls, width, a, b):
-        ta, tb = _terminal(a), _terminal(b)
-        if ta == tb or (ta, tb) in seen or (tb, ta) in seen:
-            return
-        seen.add((ta, tb))
-        out.append((cls, width, ta, tb))
+    def ends(points):
+        return tuple(k for point in points for k in _terminal(point))
 
-    # the first leg of R3 stands in one of the perfboard's battery + holes: here it has its own pad
-    out.append(("vbat", WIDTH["logic"], _terminal(B.BATTERY_PLUS[0]), (key(at(_part_hole("R3"))),)))
-    seen.add((out[0][2], out[0][3]))
+    for cls, starts, goals, load in B.power_links():
+        (first if load == "motor" else rest).append((cls, WIDTH[load], ends(starts), ends(goals)))
+    seen.update((wire[2], wire[3]) for wire in first + rest)
     for cls, points in B.links():
-        if cls == "link":                                   # jumpers and motor links are fixed copper
+        if cls == "link" or B.on_perfboard_only(points):    # jumpers and motor links are fixed copper
             continue
         for a, b in zip(points, points[1:]):
-            if cls == "vbat" and (a == _part_hole("R3") or b == _part_hole("R3")):
-                a, b = (B.BATTERY_PLUS[0] if p == _part_hole("R3") else p for p in (a, b))
-            if cls in ("vbat", "gnd"):
-                width = (WIDTH["motor"] if a in motor and b in motor
-                         else WIDTH["logic"] if a in small or b in small else WIDTH["power"])
+            if cls == "gnd":
+                width = WIDTH["logic"] if a in small or b in small else WIDTH["power"]
             else:
                 width = {"5v": WIDTH["power"], "3v3": WIDTH["logic"]}.get(cls, WIDTH["signal"])
-            add(cls, width, a, b)
+            ta, tb = _terminal(a), _terminal(b)
+            if ta == tb or (ta, tb) in seen or (tb, ta) in seen:
+                continue
+            seen.add((ta, tb))
+            rest.append((cls, width, ta, tb))
+
     def reach(wire):
         return min(math.hypot(a[0] - b[0], a[1] - b[1]) for a in wire[2] for b in wire[3])
 
-    # the motor supply first, then the shortest first: a short track has the fewest ways to go
-    return sorted(out, key=lambda wire: (wire[1] < WIDTH["motor"], reach(wire)))
+    # after the motor supply the shortest first: a short track has the fewest ways to go
+    return first + sorted(rest, key=reach)
 
 
 def fixed_copper():
-    """Copper that is not routed: jumpers, the 3.3 V rail behind them and the
-    links to the motor plugs.  [(layer, x0, y0, x1, y1, width, a pad it belongs to)]"""
+    """Copper that is not routed: jumpers, the 3.3 V rail behind them, the
+    links to the motor plugs and the two pins of each end of the fuse holder.
+    [(layer, x0, y0, x1, y1, width, a pad it belongs to)]"""
     out = []
+    for a, b in B.FUSE_ENDS:
+        for layer in (0, 1):
+            out.append((layer, *B.POWER_PADS[a], *B.POWER_PADS[b], WIDTH["motor"], key(B.POWER_PADS[a])))
     for side in B.DRIVER_COL:
         mine = [j for j in jumpers() if j[1] == side]
         for label, _side, holes, pa, pb, _size in mine:
@@ -354,8 +357,21 @@ class Layout:
                 self.clear.add(layer, shape, self.net[k])
             if pad.drill:
                 self.holes.append((pad.x, pad.y, pad.drill / 2))
+        self.group = {k: k for k in self.pads}             # pads that copper already joins share a root
+        spot = {(round(pad.x, 3), round(pad.y, 3)): k for k, pad in self.pads.items()}
         for layer, x0, y0, x1, y1, w, k in fixed_copper():
             self.track(layer, x0, y0, x1, y1, w, self.net[k])
+            ends = [spot[p] for p in ((round(x0, 3), round(y0, 3)), (round(x1, 3), round(y1, 3))) if p in spot]
+            self.join(ends)
+
+    def root(self, k):
+        while self.group[k] != k:
+            self.group[k] = k = self.group[self.group[k]]
+        return k
+
+    def join(self, keys):
+        for k in keys[1:]:
+            self.group[self.root(k)] = self.root(keys[0])
 
     def track(self, layer, x0, y0, x1, y1, w, net):
         self.tracks.append(Track(layer, x0, y0, x1, y1, w, net))
@@ -372,8 +388,13 @@ class Layout:
 
     def route(self, cls, width, ta, tb, bias=(1.0, 1.0)):
         """One track from the pads `ta` to the pads `tb`, by A* over
-        (grid point, layer, heading)."""
+        (grid point, layer, heading).  No copper is laid twice: nothing if
+        an earlier track already joins the two ends, and a track that runs
+        through a pad its start is already joined to begins at that pad.
+        Returns whether it laid a track."""
         net = self.net[ta[0]]
+        if {self.root(k) for k in ta} & {self.root(k) for k in tb}:
+            return False
         need = width / 2 + CLEAR
         others = self.clear.of_others(net)
         inside = (np.abs(XF)[None, :] <= L / 2 - EDGE - width / 2 + 1e-9) & \
@@ -405,7 +426,7 @@ class Layout:
             return int(round(pad.x / G)) + CX, int(round(pad.y / G)) + CY
 
         # a plated hole of this net lets the track change sides for nothing
-        own = {node(k) for k, pad in self.pads.items()
+        own = {node(k): k for k, pad in self.pads.items()
                if self.net[k] == net and pad.drill and abs(pad.x / G - round(pad.x / G)) < 1e-6
                and abs(pad.y / G - round(pad.y / G)) < 1e-6}
         goals, goal_nodes = set(), []
@@ -489,6 +510,22 @@ class Layout:
         def xy(i, j):
             return (i - CX) * G, (j - CY) * G
 
+        def nearest_key(keys, node):
+            x, y = xy(*node[:2])
+            return min(keys, key=lambda k: math.hypot(self.pads[k].x - x, self.pads[k].y - y))
+
+        # the pads of this net the track runs through; the last of them that its start is
+        # joined to already is where it begins
+        first = nearest_key(ta, path[0])
+        through = [(n, own[p[:2]]) for n, p in enumerate(path) if p[:2] in own]
+        joined = [n for n, k in through if n and self.root(k) == self.root(first)]
+        if joined:
+            path = path[joined[-1]:]
+            first = own[path[0][:2]]
+            ta = (first,)
+            through = [(n - joined[-1], k) for n, k in through if n >= joined[-1]]
+        self.join([first, nearest_key(tb, path[-1])] + [k for _n, k in through])
+
         def width_at(layer, i, j, i2=None, j2=None):
             if not neck:
                 return width
@@ -527,11 +564,16 @@ class Layout:
             merged.append((layer, a, b, w))
         for layer, a, b, w in merged:
             self.track(layer, *a, *b, w, net)
+        return True
 
 
-# (kind of net, width) or kind of net -> (cost of a step on top, on the bottom).  The motor supply runs on
-# the bottom, plus beside minus, so that everything else can cross it on top.
-BIAS = {("vbat", WIDTH["motor"]): (4.0, 1.0), ("gnd", WIDTH["motor"]): (4.0, 1.0)}
+# (kind of net, width) or kind of net -> (cost of a step on top, on the bottom).  The battery's way to the
+# fuse and back and the motors' ground run on the bottom, so that everything else can cross them on top.
+# The motors' plus runs on top, over its ground: there is one way from the left driver to the right one
+# along the front edge on each side, and a track that changed sides in a pin's hole would be as narrow
+# as that pin's pad.
+BIAS = {(cls, WIDTH["motor"]): (4.0, 1.0) for cls in ("bat", "fused", "gnd")}
+BIAS[("vbat", WIDTH["motor"])] = (1.0, 4.0)
 
 
 LAST = None     # the layout route_all() was working on, for a look at one it could not finish
@@ -542,8 +584,10 @@ def route_all(log=None):
     layout = LAST = Layout()
     for cls, width, ta, tb in wires():
         before = len(layout.tracks), len(layout.vias)
-        layout.route(cls, width, ta, tb, BIAS.get((cls, width), BIAS.get(cls, (1.0, 1.0))))
-        if log:
+        laid = layout.route(cls, width, ta, tb, BIAS.get((cls, width), BIAS.get(cls, (1.0, 1.0))))
+        if log and not laid:
+            log(f"  {cls:5s} {width:3.1f}  joined already      {layout.name(ta)} -> {layout.name(tb)}")
+        elif log:
             new = layout.tracks[before[0]:]
             length = sum(math.hypot(t.x1 - t.x0, t.y1 - t.y0) for t in new)
             sides = "".join(sorted({"TB"[t.layer] for t in new}))
@@ -664,6 +708,7 @@ class Silk:
 
 
 MOUNT_MASK = 0.15       # solder mask opening beyond a mounting hole
+TERMINAL_SILK = ["B+", "SW", "SW", "B-"]                    # beside the terminal block's pins, as board.TERMINAL_PINS
 
 
 def silkscreen(layout):
@@ -678,6 +723,11 @@ def silkscreen(layout):
         s.corners(*B.driver_body(side))
     s.corners(*B.imu_body())
     s.rect(*B.CONVERTER)
+    tx0, tx1, ty0, ty1 = B.terminal_body()
+    s.rect(tx0, tx1, ty0, ty1)
+    s.outline(B.terminal_face(1.2), ty0, B.terminal_face(1.2), ty1)     # the side the wires go in
+    fx0, fx1, fy0, fy1 = B.fuse_holder_body()
+    s.rect(fx0, fx1, fy0, fy1)
 
     inside = {}                                             # part: where its value is written, inside its outline
     for ref, _value, _use, a, b, fit in B.SMALL:
@@ -703,8 +753,12 @@ def silkscreen(layout):
     for ref, (x, y) in inside.items():
         s.text(SILK_VALUE[ref], 1.0, x, y, reach=0.5)
     # what has to be right before the board works, first
-    s.text("BAT+", 1.3, B.x(B.BATTERY_PLUS[0][0]) - 4.6, B.y(B.BATTERY_PLUS[0][1]), reach=2.0)
-    s.text("BAT-", 1.3, B.x(B.BATTERY_MINUS[0][0]) - 4.6, B.y(B.BATTERY_MINUS[0][1]), reach=2.0)
+    for pin, label in zip(B.TERMINAL_PINS, TERMINAL_SILK):
+        s.text(label, 1.2, B.terminal_face(-1.5), B.POWER_PADS[pin][1], turned=True, reach=1.0)    # where its wire comes in
+    s.text(f"F1 {B.FUSE_RATING}", 1.0, B.FUSE_X, fy0 - 1.3, reach=1.0)
+    ax0, ax1, ay0, ay1 = B.esp_antenna()                    # above the board here: nothing tall, no wires
+    s.corners(ax0, ax1, ay0, ay1, leg=2.0)
+    s.text("ANTENNA", 1.0, (ax0 + ax1) / 2, (ay0 + ay1) / 2, turned=True, reach=2.0)
     for side in B.DRIVER_COL:
         col = B.DRIVER_COL[side]
         s.text("EN", 1.0, B.x(col), y12 + 1.9, reach=1.5)

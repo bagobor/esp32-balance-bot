@@ -8,13 +8,14 @@ Item #,Designator,Qty,Manufacturer,Mfg Part #,Description / Value,Package/Footpr
 7,D1,1,onsemi,1N5819G,Schottky diode 1 A 40 V,"DO-41, axial",Thru-hole,"Top side. Polarised: stripe (cathode) at the square pad, as the bar on the board"
 8,R1,1,YAGEO,MFR-12FTF52-4K7,"Resistor 4.7 kohm 1 % 1/6 W, metal film","Axial, 3.4 x 1.9 mm",Thru-hole,Top side.
 9,R2,1,YAGEO,MFR-12FTF52-330R,"Resistor 330 ohm 1 % 1/6 W, metal film","Axial, 3.4 x 1.9 mm",Thru-hole,Top side.
-10,R3,1,YAGEO,MFR-12FTF52-100K,"Resistor 100 kohm 1 % 1/6 W, metal film","Axial, 3.4 x 1.9 mm",Thru-hole,"Top side. Stands upright, body over the round pad next to BAT+"
+10,R3,1,YAGEO,MFR-12FTF52-100K,"Resistor 100 kohm 1 % 1/6 W, metal film","Axial, 3.4 x 1.9 mm",Thru-hole,"Top side. Stands upright, body over the left one of its two pads"
 11,R4,1,YAGEO,MFR-12FTF52-22K,"Resistor 22 kohm 1 % 1/6 W, metal film","Axial, 3.4 x 1.9 mm",Thru-hole,Top side.
 12,C3,1,KEMET,C410C104K5R5TA,Ceramic capacitor 100 nF 50 V X7R,"Axial, 4.3 x 2.5 mm",Thru-hole,Top side.
+13,J11,1,Phoenix Contact,1984633,"Screw terminal block, 4 way, 3.5 mm pitch","1 x 4, 3.5 mm pitch, horizontal",Thru-hole,Top side. Wire openings towards the board's edge
+14,XF1,1,Keystone Electronics,3557-2,"Holder for an ATO/ATC blade fuse, 30 A","4 pins, 13.5 x 3.4 mm",Thru-hole,Top side. Holder for the fuse F1; fits either way round
 ,U1,0,,,"ESP32-S3-DevKitC-1, plugs into J1 and J2",,,"DNS: do not supply, do not fit"
 ,U2,0,,,"left stepper driver, plugs into J3 and J4",,,"DNS: do not supply, do not fit"
 ,U3,0,,,"right stepper driver, plugs into J5 and J6",,,"DNS: do not supply, do not fit"
 ,U4,0,,,"MPU6050 board (GY-521), soldered onto J10 by the builder",,,"DNS: do not supply, do not fit"
 ,U5,0,,,"5 V converter: holes IN+, IN-, OUT+, OUT- stay open",,,"DNS: do not supply, do not fit"
-,BAT+,0,,,battery wire: hole stays open,,,"DNS: do not supply, do not fit"
-,BAT-,0,,,battery wire: hole stays open,,,"DNS: do not supply, do not fit"
+,F1,0,,,"blade fuse ATO/ATC 5 A (Littelfuse 0287005.L), pushed into XF1 by the builder",,,"DNS: do not supply, do not fit"

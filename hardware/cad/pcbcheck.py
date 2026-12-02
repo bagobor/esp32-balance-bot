@@ -260,27 +260,31 @@ def _key(pos):
 
 def expected():
     """({pad position: name}, [positions that are one net]) from board.py:
-    the perfboard's holes and wires, with one pad for each battery wire."""
-    parts = {hole for _ref, _value, _use, a, b, _fit in B.SMALL for hole in (a, b)}
+    the perfboard's holes and wires, with the terminal block, the fuse holder
+    and board.power_links() in place of the battery holes and their wires."""
+    battery = set(B.BATTERY_PLUS) | set(B.BATTERY_MINUS)
 
     def pos(point):
         if isinstance(point, str):
-            return _key(B.CONVERTER_PADS[point])
-        if point not in parts and point in B.BATTERY_PLUS:
-            point = B.BATTERY_PLUS[0]
-        elif point not in parts and point in B.BATTERY_MINUS:
-            point = B.BATTERY_MINUS[0]
+            return _key(B.CONVERTER_PADS[point] if point in B.CONVERTER_PADS else B.POWER_PADS[point])
         return _key(pcb.at(point))
 
     names = {}
     for hole, label in B.occupied().items():
-        names.setdefault(pos(hole), label)
+        if hole not in battery:
+            names[pos(hole)] = label
+    for ref, _value, _use, a, b, _fit in B.SMALL:           # R3's first leg stands in a battery hole there
+        names.setdefault(pos(a), ref)
     for name in B.CONVERTER_PADS:
         names[pos(name)] = f"converter {name}"
+    for name in B.POWER_PADS:
+        names[pos(name)] = B.POWER_NAMES[name]
     order = sorted(names)
     index = {k: n for n, k in enumerate(order)}
     sets = _Sets(len(order))
-    for _net, points in B.links():
+    wires = [points for _net, points in B.links() if not B.on_perfboard_only(points)]
+    wires += [starts + goals for _net, starts, goals, _load in B.power_links()] + [list(end) for end in B.FUSE_ENDS]
+    for points in wires:
         for a, b in zip(points, points[1:]):
             sets.join(index[pos(a)], index[pos(b)])
     groups = {}
@@ -359,7 +363,8 @@ def check(folder):
         barrel[_key((x, y))] = here
         for n in here[1:]:
             sets.join(here[0], n)
-            joint.setdefault((min(here[0], n), max(here[0], n)), 99.0)      # through the hole's plating
+            # through the hole's plating, and that on either side: a track that ends in the hole meets the pin itself
+            joint[(min(here[0], n), max(here[0], n))] = 99.0
 
     # Two pieces that only graze each other are a short between two nets, but
     # no connection within one: a net counts as joined through joints at
@@ -442,16 +447,22 @@ def check(folder):
         return 0.0
 
     def pad(point):
-        return _key(B.CONVERTER_PADS[point]) if isinstance(point, str) else _key(pcb.at(point))
+        if isinstance(point, str):
+            return _key(B.CONVERTER_PADS[point] if point in B.CONVERTER_PADS else B.POWER_PADS[point])
+        return _key(pcb.at(point))
 
     d = B.driver_hole
-    motor = min(narrowest(pad(battery), pad(d(side, pin)))
-                for side in B.DRIVER_COL for battery, pin in ((B.BATTERY_PLUS[0], "VMOT"), (B.BATTERY_MINUS[0], "GND")))
-    rule(f"motor supply: narrowest copper from the battery to a driver (>= {pcb.WIDTH['motor']:g} mm)", f"{motor:.1f} mm",
+    (bat_a, _bat_b), (sw_a, _sw_b) = B.FUSE_ENDS
+    motor, where = min([(narrowest(pad("BAT+"), pad(bat_a)), "BAT+ to the fuse"),
+                        (narrowest(pad(sw_a), pad("SW1")), "the fuse to SW1")] +
+                       [(narrowest(pad(terminal), pad(d(side, pin))), f"{terminal} to the {side} driver's {pin}")
+                        for side in B.DRIVER_COL for terminal, pin in (("SW2", "VMOT"), ("BAT-", "GND"))])
+    rule("motor supply: narrowest copper from the battery's terminals through the fuse and the switch to a driver "
+         f"(>= {pcb.WIDTH['motor']:g} mm)", f"{motor:.1f} mm" + ("" if motor >= pcb.WIDTH["motor"] - EPS else f", {where}"),
          motor >= pcb.WIDTH["motor"] - EPS)
     part = {ref: (a, b_) for ref, _value, _use, a, b_, _fit in B.SMALL}
     logic = min(narrowest(pad(a), pad(b_)) for a, b_ in (
-        (B.BATTERY_PLUS[0], "IN+"), (B.BATTERY_MINUS[0], "IN-"), ("OUT+", part["D1"][1]),
+        ("SW2", "IN+"), ("BAT-", "IN-"), ("OUT+", part["D1"][1]),
         (part["D1"][0], B.esp_hole("5V")), ("OUT-", B.esp_hole("GND")),
         (part["D1"][0], (B.STRIP_COL, B.STRIP_ROWS[0])), ("OUT-", (B.STRIP_COL, B.STRIP_ROWS[2]))))
     rule(f"5 V supply and its ground: narrowest copper (>= {pcb.WIDTH['signal']:g} mm, where it passes between two pins)",
@@ -505,60 +516,67 @@ SCALE = 16              # pixels per millimetre in the picture; drawn at twice t
 MARGIN = 3.0
 
 
-def _draw(draw, shapes, px, fill):
+def _draw(draw, shapes, px, fill, k):
+    """k: pixels to the millimetre."""
     for s in shapes:
         if s[0] == "c":
-            (x, y), r = px(s[1], s[2]), s[3] * 2 * SCALE
+            (x, y), r = px(s[1], s[2]), s[3] * k
             draw.ellipse([x - r, y - r, x + r, y + r], fill=fill)
         elif s[0] == "r":
-            (x, y), w, h = px(s[1], s[2]), s[3] * 2 * SCALE, s[4] * 2 * SCALE
+            (x, y), w, h = px(s[1], s[2]), s[3] * k, s[4] * k
             draw.rectangle([x - w, y - h, x + w, y + h], fill=fill)
         else:
-            a, b, r = px(s[1], s[2]), px(s[3], s[4]), s[5] * 2 * SCALE
+            a, b, r = px(s[1], s[2]), px(s[3], s[4]), s[5] * k
             draw.line([a, b], fill=fill, width=max(1, int(round(2 * r))))
             for x, y in (a, b):
                 draw.ellipse([x - r, y - r, x + r, y + r], fill=fill)
 
 
-def render(folder, img_dir):
-    """Draws the top and the bottom of the board, as the files describe them."""
+def picture(b, layer, scale=SCALE, margin=MARGIN, page=PAGE):
+    """One side of the Board b as a picture, `scale` pixels to the millimetre:
+    layer 0 the top, 1 the bottom as seen from below.  `page` is the colour
+    around the board and in its holes."""
     from PIL import Image, ImageDraw
 
+    k = 2 * scale
+    size = (int(round((b.size[0] + 2 * margin) * k)), int(round((b.size[1] + 2 * margin) * k)))
+    flip = -1 if layer else 1
+
+    def px(x, y):
+        return (flip * x + b.size[0] / 2 + margin) * k, (b.size[1] / 2 + margin - y) * k
+
+    def layer_of(shapes):
+        img = Image.new("L", size, 0)
+        _draw(ImageDraw.Draw(img), shapes, px, 255, k)
+        return img
+
+    board = Image.new("L", size, 0)
+    ImageDraw.Draw(board).polygon([px(s[1], s[2]) for s in b.edge], fill=255)
+    copper, opening = layer_of(b.copper[layer]), layer_of(b.mask[layer])
+    img = Image.new("RGB", size, page)
+    img.paste(MASK_GREEN, mask=board)
+    img.paste(TRACK_GREEN, mask=copper)
+    img.paste(BARE, mask=opening)
+    both = Image.new("L", size, 0)
+    both.paste(copper, mask=opening)
+    img.paste(GOLD, mask=both)
+    if layer == 0:
+        silk = layer_of(b.silk)
+        silk.paste(0, mask=opening)
+        img.paste(SILK, mask=silk)
+    holes = layer_of([("c", x, y, d / 2) for x, y, d in b.plated + b.unplated])
+    img.paste(page, mask=holes)
+    outside = Image.eval(board, lambda v: 255 - v)
+    img.paste(page, mask=outside)
+    return img.resize((size[0] // 2, size[1] // 2), Image.LANCZOS)
+
+
+def render(folder, img_dir):
+    """Draws the top and the bottom of the board, as the files describe them."""
     b = Board(Path(folder))
-    k = 2 * SCALE
-    size = (int((b.size[0] + 2 * MARGIN) * k), int((b.size[1] + 2 * MARGIN) * k))
     out = []
     for layer, name in ((0, "pcb_top.png"), (1, "pcb_bottom.png")):
-        flip = -1 if layer else 1                           # the bottom is drawn as seen from below
-
-        def px(x, y):
-            return (flip * x + b.size[0] / 2 + MARGIN) * k, (b.size[1] / 2 + MARGIN - y) * k
-
-        def layer_of(shapes):
-            img = Image.new("L", size, 0)
-            _draw(ImageDraw.Draw(img), shapes, px, 255)
-            return img
-
-        board = Image.new("L", size, 0)
-        ImageDraw.Draw(board).polygon([px(s[1], s[2]) for s in b.edge], fill=255)
-        copper, opening = layer_of(b.copper[layer]), layer_of(b.mask[layer])
-        img = Image.new("RGB", size, PAGE)
-        img.paste(MASK_GREEN, mask=board)
-        img.paste(TRACK_GREEN, mask=copper)
-        img.paste(BARE, mask=opening)
-        both = Image.new("L", size, 0)
-        both.paste(copper, mask=opening)
-        img.paste(GOLD, mask=both)
-        if layer == 0:
-            silk = layer_of(b.silk)
-            silk.paste(0, mask=opening)
-            img.paste(SILK, mask=silk)
-        holes = layer_of([("c", x, y, d / 2) for x, y, d in b.plated + b.unplated])
-        img.paste(PAGE, mask=holes)
-        outside = Image.eval(board, lambda v: 255 - v)
-        img.paste(PAGE, mask=outside)
-        img = img.resize((size[0] // 2, size[1] // 2), Image.LANCZOS)
         Path(img_dir).mkdir(parents=True, exist_ok=True)
-        img.save(Path(img_dir) / name, optimize=True)
+        picture(b, layer).save(Path(img_dir) / name, optimize=True)
         out.append(Path(img_dir) / name)
     return out

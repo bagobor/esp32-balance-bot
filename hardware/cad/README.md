@@ -46,6 +46,7 @@ BOT_PARAMS="MOTOR_LENGTH=48 PRINT_HOLE_COMP=0.2" \
 | `pcbcheck.py` | reads those files back and checks them against `board.py` and the design rules; draws `pcb_top.png` and `pcb_bottom.png` |
 | `pcbassembly.py` | the parts list and the assembly drawing for ordering the board with its parts soldered in, in `hardware/pcb/assembly/`; checks every part's leads against the drill file |
 | `pcbfaults.py` | breaks a copy of the files one fault at a time to show that `pcbcheck.py` notices; run by hand, about a minute |
+| `pcb3d.py` | the circuit board with its parts as a 3D model, from the written files and the part sizes in `board.py`; draws `pcb_3d.png` and `pcb_3d_fitted.png`; run by hand |
 | `assembly.py` | places every part in robot coordinates; assigns assembly steps and exploded-view offsets |
 | `checks.py` | STL checks, interference between all solids, clearances, fastener length rules |
 | `render.py` | off-screen VTK renderer (no window is opened) with Pillow labels |
@@ -136,7 +137,9 @@ lists every wire. The build fails if two parts want the same hole or a part
 sits over one of the printed posts, and the pictures and the wire table in
 `docs/wiring.md` are drawn from it. The circuit board in `hardware/pcb/`
 follows it too: `pcb.py` puts a pad at every used hole and routes a track
-for every wire, so a change here changes both. `FAB_PCB_L`, `FAB_PCB_W`
+for every wire, so a change here changes both. The battery's way on that
+board, with its terminal block and fuse holder, is `power_links()` with
+the `TERMINAL_` and `FUSE_` values above it. `FAB_PCB_L`, `FAB_PCB_W`
 and `FAB_PCB_CORNER_R` set that board's outline; track widths, clearances
 and pad sizes are at the top of `pcb.py`.
 

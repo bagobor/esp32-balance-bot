@@ -24,6 +24,11 @@ COLOURS = {
     "strip": ((0.93, 0.93, 0.90), (0.45, 0.45, 0.43)),     # LED strip tape
     "led": ((1.00, 1.00, 0.96), (0.50, 0.50, 0.46)),       # its LEDs
     "bed": ((0.90, 0.91, 0.93), (0.55, 0.56, 0.60)),       # build plate
+    "gold": ((0.86, 0.70, 0.30), (0.45, 0.34, 0.10)),      # pins
+    "terminal": ((0.20, 0.55, 0.32), (0.05, 0.22, 0.11)),  # screw terminal block
+    "resistor": ((0.80, 0.66, 0.46), (0.38, 0.28, 0.16)),
+    "ceramic": ((0.88, 0.72, 0.22), (0.42, 0.32, 0.06)),   # small capacitor
+    "fuse": ((0.80, 0.62, 0.40), (0.40, 0.28, 0.14)),      # a 5 A blade fuse is tan
 }
 
 _cache = {}
@@ -54,6 +59,25 @@ def _moved(pd, offset):
     f.SetInputData(pd)
     f.Update()
     return f.GetOutput()
+
+
+def _texture(image):
+    """A PIL picture as a VTK texture."""
+    import numpy as np
+    from vtk.util.numpy_support import numpy_to_vtk
+
+    pixels = np.ascontiguousarray(np.asarray(image.convert("RGB"))[::-1])      # VTK counts rows from the bottom
+    h, w, _ = pixels.shape
+    data = vtk.vtkImageData()
+    data.SetDimensions(w, h, 1)
+    data.GetPointData().SetScalars(numpy_to_vtk(pixels.reshape(-1, 3), deep=True))
+    texture = vtk.vtkTexture()
+    texture.SetInputData(data)
+    texture.InterpolateOn()
+    texture.MipmapOn()
+    texture.RepeatOff()
+    texture.EdgeClampOn()
+    return texture
 
 
 def _font(size):
@@ -100,7 +124,7 @@ def _balloon(draw, xy, text, font, r=21):
 
 
 def render(scene, path, direction, size=(1600, 1200), zoom=1.0, labels=(), legend=(), caption=None,
-           supersample=2, view_angle=14.0, margin=0.06):
+           supersample=2, view_angle=14.0, margin=0.06, textures=None):
     """Render `scene` to a PNG.
 
     direction : vector from the scene centre towards the camera (Z is up)
@@ -109,6 +133,8 @@ def render(scene, path, direction, size=(1600, 1200), zoom=1.0, labels=(), legen
                 of digits is drawn as a numbered balloon
     legend    : [(number, text)] printed in a strip added below the picture
     caption   : one line of text in the bottom-left corner
+    textures  : {family: (PIL picture, (x0, x1, y0, y1))}: the picture is laid
+                over that family from above, its corners at these X and Y
     """
     vtk.vtkMapper.SetResolveCoincidentTopologyToPolygonOffset()
     ren = vtk.vtkRenderer()
@@ -138,6 +164,17 @@ def render(scene, path, direction, size=(1600, 1200), zoom=1.0, labels=(), legen
         p.SetDiffuse(0.66)
         p.SetSpecular(0.08)
         p.SetSpecularPower(20)
+        if textures and family in textures:
+            image, (x0, x1, y0, y1) = textures[family]
+            flat = vtk.vtkTextureMapToPlane()
+            flat.SetInputConnection(normals.GetOutputPort())
+            flat.AutomaticPlaneGenerationOff()
+            flat.SetOrigin(x0, y0, 0)
+            flat.SetPoint1(x1, y0, 0)
+            flat.SetPoint2(x0, y1, 0)
+            fm.SetInputConnection(flat.GetOutputPort())
+            actor.SetTexture(_texture(image))
+            p.SetColor(1, 1, 1)
         ren.AddActor(actor)
 
         em = vtk.vtkPolyDataMapper()

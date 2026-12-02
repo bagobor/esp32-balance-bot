@@ -29,7 +29,9 @@ ESP_J3 = ["GND", "TX", "RX", "1", "2", "42", "41", "40", "39", "38", "37", "36",
 ESP_J1_ROW, ESP_J3_ROW = 10, 1          # J1 towards the drivers
 ESP_COLS = (2, 23)
 ESP_LENGTH, ESP_WIDTH = 62.74, 25.4
-ESP_USB_OVERHANG = 3.6                  # board edge beyond the last pin, USB end (approximate)
+ESP_USB_OVERHANG = 8.0                  # board edge beyond the last pin, USB end (Espressif's dimension drawing, v1.1)
+ESP_MODULE = (25.5, 18.0)               # the radio module on it: along, across
+ESP_ANTENNA_OVERHANG = 6.3              # how far its antenna reaches beyond the other end of the board (scaled from that drawing)
 ESP_USB_OFFSET = 6.7                    # each USB socket from the board's centre line
 
 
@@ -46,6 +48,15 @@ def esp_body():
     x0 = x(ESP_COLS[0]) - ESP_USB_OVERHANG
     yc = (y(ESP_J1_ROW) + y(ESP_J3_ROW)) / 2
     return x0, x0 + ESP_LENGTH, yc - ESP_WIDTH / 2, yc + ESP_WIDTH / 2
+
+
+def esp_antenna():
+    """(x0, x1, y0, y1) of the part of the radio module that hangs over the
+    end of the devkit's board: its antenna.  Nothing may stand beside it at
+    its height, and metal near it costs range."""
+    _x0, x1, y0, y1 = esp_body()
+    yc = (y0 + y1) / 2
+    return x1, x1 + ESP_ANTENNA_OVERHANG, yc - ESP_MODULE[1] / 2, yc + ESP_MODULE[1] / 2
 
 
 # Stepper driver carriers (A4988 pin names; see docs/wiring.md for the others)
@@ -160,6 +171,98 @@ def occupied():
         take(a, ref)
         take(b, ref)
     return holes
+
+
+# -- Only on the circuit board made to order (pcb.py) ---------------------------
+# There the battery lead and the two wires of the switch are screwed into a
+# four-way terminal block on the right edge, and a car blade fuse stands in a
+# holder behind it, beside the devkit's antenna end:
+#
+#     battery + -> fuse -> switch -> motor supply (vbat)        battery - -> ground
+#
+# Neither part is on the 2.54 mm grid, so these are millimetres from the
+# board's centre.  The perfboard above keeps its soldered wires.
+TERMINAL_PITCH = 3.5                            # Phoenix Contact PT 1,5/ 4-3,5-H
+TERMINAL_X, TERMINAL_Y = -33.655, 7.0           # its first pin, the rearmost
+TERMINAL_WIRES = -1                             # the wires go in from the left (-1) or the right (+1)
+TERMINAL_PINS = ["BAT+", "SW1", "SW2", "BAT-"]  # rear to front; the switch goes between SW1 and SW2.  In this order
+                                                # no track has to cross another one at the block
+TERMINAL_BACK, TERMINAL_FRONT, TERMINAL_END, TERMINAL_H = 3.1, 4.5, 1.75, 9.15     # body around the pins; wire side = front
+
+# In the front right corner: at the rear the fuse would stand in the devkit's antenna, see esp_antenna()
+FUSE_X, FUSE_Y = 37.1, 9.6                      # centre of the holder, Keystone 3557-2; the fuse stands along Y
+FUSE_PIN_DX, FUSE_PIN_DY = 3.4, 13.5            # its four pins: two per blade, 3.4 apart; the blades 13.5 apart
+FUSE_HOLDER = (6.8, 19.8, 7.4)                  # the holder: across, along, height above the board
+FUSE_BODY = (5.1, 19.1, 12.2)                   # the fuse's plastic body, which stays above the holder (ATO, about)
+FUSE_RATING = "5A"
+FUSE_ENDS = [("F1a", "F1b"), ("F1c", "F1d")]    # the two pins of each blade are one piece of metal; a, b = battery side
+
+POWER_PADS = {name: (TERMINAL_X, TERMINAL_Y + n * TERMINAL_PITCH) for n, name in enumerate(TERMINAL_PINS)}
+POWER_PADS.update({name: (FUSE_X + sx * FUSE_PIN_DX / 2, FUSE_Y + sy * FUSE_PIN_DY / 2)
+                   for (sy, pair) in zip((1, -1), FUSE_ENDS) for sx, name in zip((-1, 1), pair)})
+POWER_NAMES = {"SW1": "switch, from the fuse", "SW2": "switch, to the motor supply", "BAT+": "battery +",
+               "BAT-": "battery -", "F1a": "fuse, battery side", "F1b": "fuse, battery side",
+               "F1c": "fuse, switch side", "F1d": "fuse, switch side"}
+
+
+def terminal_body():
+    """(x0, x1, y0, y1) of the terminal block; the wires go in at terminal_face()."""
+    ys = [POWER_PADS[name][1] for name in TERMINAL_PINS]
+    xs = sorted((TERMINAL_X - TERMINAL_WIRES * TERMINAL_BACK, terminal_face()))
+    return xs[0], xs[1], min(ys) - TERMINAL_END, max(ys) + TERMINAL_END
+
+
+def terminal_face(inside=0.0):
+    """x of the face of the terminal block the wires go into, or of a plane `inside` mm behind it."""
+    return TERMINAL_X + TERMINAL_WIRES * (TERMINAL_FRONT - inside)
+
+
+def fuse_holder_body():
+    """(x0, x1, y0, y1) of the fuse holder."""
+    return (FUSE_X - FUSE_HOLDER[0] / 2, FUSE_X + FUSE_HOLDER[0] / 2,
+            FUSE_Y - FUSE_HOLDER[1] / 2, FUSE_Y + FUSE_HOLDER[1] / 2)
+
+
+def fuse_body():
+    """(x0, x1, y0, y1) of the fuse standing in it."""
+    return FUSE_X - FUSE_BODY[0] / 2, FUSE_X + FUSE_BODY[0] / 2, FUSE_Y - FUSE_BODY[1] / 2, FUSE_Y + FUSE_BODY[1] / 2
+
+
+def power_links():
+    """The battery's way on that board, in place of the wires links() runs
+    from the battery holes: (net, where a track may start, where it ends,
+    what it carries), in the order they are laid.  A point is a hole or the
+    name of a pad in POWER_PADS or CONVERTER_PADS; "motor" is the full motor
+    current, "power" the converter's input, "logic" a signal."""
+    d = driver_hole
+    part = {ref: (a, b) for ref, _value, _use, a, b, _fit in SMALL}
+    (c1p, c1m), (c2p, c2m) = part["C1"], part["C2"]
+    vl, vr, gl, gr = d("left", "VMOT"), d("right", "VMOT"), d("left", "GND"), d("right", "GND")
+    return [
+        ("bat", ["BAT+"], list(FUSE_ENDS[0]), "motor"),
+        ("fused", list(FUSE_ENDS[1]), ["SW1"], "motor"),
+        # to C1 first and on from its leads: a track to the driver that passed C1 would
+        # touch its pads, and the track to C1 after it would lay that copper twice
+        ("vbat", ["SW2"], [c1p], "motor"),
+        ("gnd", ["BAT-"], [c1m], "motor"),
+        ("vbat", [c1p], [vl], "motor"),
+        ("gnd", [c1m], [gl], "motor"),
+        ("gnd", [gl, c1m], [gr], "motor"),
+        ("vbat", [vl, c1p], [vr], "motor"),
+        ("vbat", [vr], [c2p], "motor"),
+        ("gnd", [gr], [c2m], "motor"),
+        # R3's leg first and as wide as the converter's track, which may then start from it:
+        # two tracks of their own from C1 would close a ring around its other lead
+        ("vbat", [c1p], [part["R3"][0]], "power"),
+        ("vbat", [c1p, vl, part["R3"][0]], ["IN+"], "power"),
+        ("gnd", [c1m, gl, "BAT-"], ["IN-"], "power"),
+    ]
+
+
+def on_perfboard_only(points):
+    """True for a wire of links() that starts at the perfboard's battery
+    holes: power_links() replaces those on the circuit board."""
+    return any(point in BATTERY_PLUS or point in BATTERY_MINUS for point in points)
 
 
 # The nets, and the colour key the pictures use for them.

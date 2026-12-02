@@ -132,6 +132,10 @@ does not, flash the ESP32 out of its sockets.
    build. If you fitted the DC socket, it gets its own battery-style plug
    and is never joined to the battery wires
    ([why](wiring.md#running-from-a-bench-supply)).
+   With the [circuit board made to order](../hardware/pcb/README.md#what-is-on-it)
+   the fuse sits on the board and nothing is soldered here: the battery
+   connector's two leads and the switch's two wires are screwed into the
+   board's terminal block.
 4. Fit the top shelf with its flanges pointing **down**, so its surface is
    flush with the top of the plates and the strip's slot is above the small
    slot of the battery shelf. Four M3 × 10 screws into its nuts. Lead the
