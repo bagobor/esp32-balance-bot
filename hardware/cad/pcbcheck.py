@@ -269,11 +269,15 @@ def _pos(point):
 
 
 def surface_pads():
-    """{pad position: (part, width, height)} of the surface-mount parts."""
+    """{pad position: (part, width, height)} of the surface-mount parts, the
+    DIP switches among them."""
     out = {}
     for ref in B.SMD:
         a, b, (w, h) = B.smd_pads(ref)
         out[_key(a)] = out[_key(b)] = (ref, w, h)
+    for side, ref in B.SWITCH_REF.items():
+        for pos in B.switch_pins(side):
+            out[_key(pos)] = (ref, *B.SWITCH_PAD)
     return out
 
 
@@ -297,7 +301,7 @@ def expected():
         names[pos(name)] = B.POWER_NAMES[name]
     wires, rail, reset = [], {}, []
     for side in B.DRIVER_COL:
-        ways = B.switch_holes(side)
+        ways = B.switch_pads(side)
         for (way, a, b), pin in zip(ways, B.SWITCH_PINS):
             names[pos(a)], names[pos(b)] = f"{side} switch {way} a", f"{side} switch {way} b"
             wires.append([B.driver_hole(side, pin), a])                 # the driver's pin to its side of the switch
@@ -411,8 +415,9 @@ def check(folder):
         for x, y, d, _plated in holes:
             if gap(("c", x, y, d / 2), ("r", *k, w / 2, h / 2)) < SURFACE_HOLE - EPS:
                 wrong.append(f"{ref}: a hole at ({x:.1f}, {y:.1f}) in or beside its pad")
-    rule(f"surface-mount parts: two pads each on the top, of the footprint's size, no hole within {SURFACE_HOLE:g} mm",
-         f"{len(surface)} pads of {len(B.SMD)} parts" if not wrong else "; ".join(wrong[:3]), not wrong)
+    rule(f"surface-mount parts: their pads on the top, of the footprint's size, no hole within {SURFACE_HOLE:g} mm",
+         f"{len(surface)} pads of {len(set(v[0] for v in surface.values()))} parts" if not wrong else "; ".join(wrong[:3]),
+         not wrong)
     wrong = [f"none on {surface[k][0]} at {k}" for k in sorted(surface)
              if not any(s[0] == "r" and _key(s[1:3]) == k and 0.6 * surface[k][1] <= 2 * s[3] <= surface[k][1] + 1e-3
                         and 0.6 * surface[k][2] <= 2 * s[4] <= surface[k][2] + 1e-3 for s in b.paste)]

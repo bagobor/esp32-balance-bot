@@ -16,7 +16,9 @@ no part goes.
 
 A track piece whose removal changes nothing must be copper that is there
 twice: drawn again by another connection of the same net, or on the other
-side between the same two plated holes.  The script checks that as well.
+side between the same two plated holes; or it closes a loop, its two ends
+still joined by other copper of its net on the same side.  The script
+checks that as well and counts the loops apart.
 
 The repository's files are not touched; the faults are made in a copy.
 """
@@ -130,6 +132,18 @@ assert failed() == [], failed()
 print("the files as made pass every check")
 
 # --- opens: take away each track piece in turn ----------------------------------------------------------------------
+def joined_around(b, layer, q):
+    """Whether the two ends of piece q are joined by the copper left on that side."""
+    cu = b.copper[layer]
+    sets = pcbcheck._Sets(len(cu))
+    for i, j in pcbcheck._near(cu, cu, 0.02):
+        if i < j and pcbcheck.gap(cu[i], cu[j]) <= 1e-6:
+            sets.join(i, j)
+    ends = [{sets.find(n) for n, s_ in enumerate(cu) if pcbcheck.gap(("c", x - OX, y - OY, 0.0), s_) <= 1e-6}
+            for x, y in (q[:2], q[2:])]
+    return bool(ends[0] & ends[1])
+
+
 def piece(ls, a):
     m, n = re.match(r"X(-?\d+)Y(-?\d+)", ls[a]), re.match(r"X(-?\d+)Y(-?\d+)", ls[a + 1])
     return (int(m[1]) / 1e6, int(m[2]) / 1e6, int(n[1]) / 1e6, int(n[2]) / 1e6)
@@ -139,7 +153,7 @@ for layer in ("F_Cu.gtl", "B_Cu.gbl"):
     fresh()
     base = lines(layer)
     all_tracks = tracks(layer)
-    quiet, doubled = [], []
+    quiet, doubled, loops = [], [], []
     for a, b_ in all_tracks:
         ls = list(base)
         del ls[a:b_ + 1]
@@ -162,12 +176,17 @@ for layer in ("F_Cu.gtl", "B_Cu.gbl"):
             elif all(any(pcbcheck.gap(("c", x - OX, y - OY, 0.0), s_) <= 1e-6 for s_ in b2.copper[1 if layer.startswith("F") else 0])
                      for x, y in (q[:2], q[2:])):
                 doubled.append(q)                            # both ends are plated holes joined on the other side too
+            elif joined_around(b2, 0 if layer.startswith("F") else 1, q):
+                loops.append(q)
             else:
                 quiet.append(q)
     put(layer, base)
     results.append((f"{layer}: each of {len(all_tracks)} track pieces removed in turn", "connections", not quiet, [str(q) for q in quiet]))
     print(("caught " if not quiet else "MISSED ") + f"{layer}: each of {len(all_tracks)} track pieces removed in turn: "
-          f"{len(all_tracks) - len(quiet) - len(doubled)} noticed, {len(doubled)} are copper that is there twice, {len(quiet)} not noticed")
+          f"{len(all_tracks) - len(quiet) - len(doubled) - len(loops)} noticed, {len(doubled)} are copper that is there twice, "
+          f"{len(loops)} close a loop, {len(quiet)} not noticed")
+    for q in loops:
+        print("     loop:", q)
     for q in quiet:
         print("    ", q, f"length {((q[0]-q[2])**2 + (q[1]-q[3])**2) ** 0.5:.2f}")
 
@@ -317,8 +336,8 @@ def across(what, ends, layers):
 across("a track across the two pads of each surface-mount part",
        [(ref, *pcb.B.smd_pads(ref)[:2]) for ref in pcb.B.SMD], ("F_Cu.gtl",))
 across("a track across each way of each switch (the way closed for good)",
-       [(f"{side} {way}", pcb.at(a), pcb.at(b)) for side in pcb.B.DRIVER_COL for way, a, b in pcb.B.switch_holes(side)],
-       ("F_Cu.gtl", "B_Cu.gbl"))
+       [(f"{side} {way}", pcb.B.place(a), pcb.B.place(b)) for side in pcb.B.DRIVER_COL
+        for way, a, b in pcb.B.switch_pads(side)], ("F_Cu.gtl",))
 
 
 def resize(name, old, new):

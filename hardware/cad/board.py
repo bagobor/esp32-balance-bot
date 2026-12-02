@@ -258,7 +258,9 @@ def place(point):
     """Where a wire's end is on that board, mm from its centre: a pad's name,
     or a hole, which for a surface-mount part means the pad of that end."""
     if isinstance(point, str):
-        return CONVERTER_PADS[point] if point in CONVERTER_PADS else POWER_PADS[point]
+        if point in CONVERTER_PADS:
+            return CONVERTER_PADS[point]
+        return SWITCH_PADS[point] if point in SWITCH_PADS else POWER_PADS[point]
     if point in SMD_HOLES:
         ref = SMD_HOLES[point]
         return smd_pads(ref)[0 if point == _small(ref)[0] else 1]
@@ -269,31 +271,65 @@ def place(point):
 # DIP switch on that board, which stands under the driver's own board between
 # its two socket strips: way 1 to 3 join the first to the third step-size pin
 # to 3.3 V, way 4 joins RESET to SLEEP.  docs/wiring.md says which ways each
-# kind of driver wants closed.  Ordinary 2.54 mm pins in holes, 7.62 mm between
-# the two rows.
+# kind of driver wants closed.  A surface-mount switch (gull-wing leads, 2.54 mm
+# apart), which the assembler's machine places with the resistors: way n joins
+# its pin n, in the row beside the driver's signal pins and right below the pin
+# it serves, to its pin 9 - n in the other row.  Made for the YE DSIC04LSGET
+# (6.0 mm body, leads 9.3 +- 0.5 mm across) and the E-Switch KAE04TGGT (6.3 mm
+# body, leads 9.8 +- 0.3 mm across), whose feet both lie on these pads.
 SWITCH_WAYS = ["M1", "M2", "M3", "RS"]          # as the board calls them
-SWITCH_PINS = ["MS1", "MS2", "MS3", "RST"]      # the driver pin each way's first hole is joined to
-SWITCH_ROWS = (DRIVER_SIGNAL_ROW + 1, DRIVER_POWER_ROW - 1)     # first holes beside the signal pins
-SWITCH_COL = 2                                  # its first column, counted from the driver's: the board's names
-                                                # of the driver's corner pins stay in sight beside it
-SWITCH_BODY = (12.4, 9.9, 8.5)                  # the largest that fits: along its rows, across them, height
+SWITCH_PINS = ["MS1", "MS2", "MS3", "RST"]      # the driver pin each way's first pin is joined to
+SWITCH_COL = 1                                  # its first way, counted from the driver's first column: under MS1
+SWITCH_PAD = (1.3, 1.7)                         # a pad along its rows and across them
+SWITCH_PAD_AT = 1.75 * PITCH                    # a pad's centre from the switch's middle: 4.445 mm, on the
+                                                # routing grid, the pad 0.255 mm short of the socket's pads
+SWITCH_BODY = (11.2, 9.8, 4.2)                  # the largest it may be: along its rows, over its leads across
+                                                # them, height with the slides
+SWITCH_PLASTIC = 6.3                            # its plastic across the rows, without the leads
 SWITCH_REF = {"left": "S1", "right": "S2"}       # SW1 and SW2 are the terminals of the power switch
 SOCKET_H, PLUG_H = 8.5, 2.5                     # a socket strip, and the plastic of the pin header that plugs
                                                 # into it: the driver's board is that far up
 
 
-def switch_holes(side):
-    """[(way, the hole joined to the driver's pin, the hole of the other row)]"""
-    col = DRIVER_COL[side] + SWITCH_COL
-    return [(way, (col + n, SWITCH_ROWS[0]), (col + n, SWITCH_ROWS[1])) for n, way in enumerate(SWITCH_WAYS)]
+def switch_centre(side):
+    """The middle of the switch under that driver."""
+    first = DRIVER_COL[side] + SWITCH_COL
+    return x(first + 1.5), (y(DRIVER_SIGNAL_ROW) + y(DRIVER_POWER_ROW)) / 2
 
 
-def switch_body(side):
-    """(x0, x1, y0, y1) of the largest DIP switch that fits there."""
-    holes = switch_holes(side)
-    xc = (x(holes[0][1][0]) + x(holes[-1][1][0])) / 2
-    yc = (y(SWITCH_ROWS[0]) + y(SWITCH_ROWS[1])) / 2
-    return xc - SWITCH_BODY[0] / 2, xc + SWITCH_BODY[0] / 2, yc - SWITCH_BODY[1] / 2, yc + SWITCH_BODY[1] / 2
+def _switch_pads():
+    out = {}
+    for side, ref in SWITCH_REF.items():
+        cx, cy = switch_centre(side)
+        for n in range(len(SWITCH_WAYS)):
+            px = round(x(DRIVER_COL[side] + SWITCH_COL + n), 4)
+            out[f"{ref} pin {n + 1}"] = (px, round(cy - SWITCH_PAD_AT, 4))
+            out[f"{ref} pin {2 * len(SWITCH_WAYS) - n}"] = (px, round(cy + SWITCH_PAD_AT, 4))
+    return out
+
+
+SWITCH_PADS = _switch_pads()                    # {"S1 pin 1": (x, y)}: place() knows them by these names
+
+
+def switch_pads(side):
+    """[(way, its pin joined to the driver's pin, its pin in the other row)],
+    as names that place() turns into positions."""
+    ref, n = SWITCH_REF[side], len(SWITCH_WAYS)
+    return [(way, f"{ref} pin {k + 1}", f"{ref} pin {2 * n - k}") for k, way in enumerate(SWITCH_WAYS)]
+
+
+def switch_pins(side):
+    """The positions of its eight pads in the order of its pin numbers."""
+    ref = SWITCH_REF[side]
+    return [SWITCH_PADS[f"{ref} pin {k}"] for k in range(1, 2 * len(SWITCH_WAYS) + 1)]
+
+
+def switch_body(side, across=None):
+    """(x0, x1, y0, y1) of the largest DIP switch that fits there, over its
+    leads, or `across` wide."""
+    cx, cy = switch_centre(side)
+    half = (SWITCH_BODY[1] if across is None else across) / 2
+    return cx - SWITCH_BODY[0] / 2, cx + SWITCH_BODY[0] / 2, cy - half, cy + half
 
 
 def terminal_body():

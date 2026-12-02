@@ -6,7 +6,7 @@ The board itself comes from the fabrication files in hardware/pcb/gerbers:
 its outline, every drilled hole, and the top side's copper, mask and printing
 laid over it as a picture.  On it stand simple solids for the parts of the
 parts list (pcbassembly.py), at their holes or pads and at their makers'
-sizes (the DIP switches at the largest size that fits), and the fuse.  A second picture adds the boards that plug in.
+sizes (the DIP switches at the largest size their pads take), and the fuse.  A second picture adds the boards that plug in.
 
 Writes docs/img/pcb_3d.png and docs/img/pcb_3d_fitted.png.  The solids are
 for looking at: they are blocks and cylinders, not the makers' models.
@@ -73,6 +73,23 @@ def fitted_parts():
                     add(box(*((lo - 0.02, lo + 0.42, y0 - 0.02, y1 + 0.02) if flat else (x0 - 0.02, x1 + 0.02, lo - 0.02, lo + 0.42)),
                             T, T + high + 0.02), "steel")
             continue
+        if p.fit == "switch":                               # the largest body that fits, its slides at OFF and ON,
+            side = pcbassembly.side_of(p.ref)               # its gull-wing leads down onto the pads
+            x0, x1, y0, y1 = B.switch_body(side, B.SWITCH_PLASTIC)
+            cx, cy = B.switch_centre(side)
+            top = T + B.SWITCH_BODY[2] - 0.6
+            body = box(x0, x1, y0, y1, T + 0.4, top)
+            for x, y in B.switch_pins(side):
+                way = 1 if y > cy else -1                   # outwards
+                edge, toe = cy + way * B.SWITCH_PLASTIC / 2, y + way * 0.4
+                add(box(x - 0.3, x + 0.3, *sorted((edge - way * 0.3, edge + way * 0.5)), T + 1.2, T + 1.45), "steel")
+                add(box(x - 0.3, x + 0.3, *sorted((edge + way * 0.25, edge + way * 0.5)), T, T + 1.45), "steel")
+                add(box(x - 0.3, x + 0.3, *sorted((edge + way * 0.25, toe)), T, T + 0.25), "steel")
+            for x, _y in B.switch_pins(side)[:len(B.SWITCH_WAYS)]:
+                body = body.cut(box(x - 0.7, x + 0.7, cy - 2.0, cy + 2.0, top - 1.0, top))
+                add(box(x - 0.6, x + 0.6, cy - 0.2, cy + 1.9, top - 1.0, top + 0.6), "led")
+            add(body, "strap")
+            continue
         xs, ys = [h[0] for h in p.holes], [h[1] for h in p.holes]
         cx, cy = sum(xs) / len(xs), sum(ys) / len(ys)
         h = B.PITCH / 2
@@ -91,16 +108,6 @@ def fitted_parts():
             add(cyl(B.CAN_D - 1.6, 0.05, (cx, cy, T + B.CAN_H), (0, 0, 1)), "steel")
             for x, y in p.holes:
                 add(_lead((x, y, -TAIL), (x, y, T), kind.lead), "steel")
-        elif p.fit == "switch":                             # the largest body that fits, its slides at OFF and ON
-            x0, x1, y0, y1 = B.switch_body(next(side for side in B.DRIVER_COL if B.SWITCH_REF[side] == p.ref))
-            top = T + B.SWITCH_BODY[2]
-            body = box(x0, x1, y0, y1, T, top)
-            for x, _y in p.holes[::2]:
-                body = body.cut(box(x - 0.7, x + 0.7, cy - 2.0, cy + 2.0, top - 1.0, top))
-                add(box(x - 0.6, x + 0.6, cy - 0.2, cy + 1.9, top - 1.0, top + 0.6), "led")
-            add(body, "strap")
-            for x, y in p.holes:
-                add(box(x - 0.25, x + 0.25, y - 0.13, y + 0.13, -TAIL, T), "steel")
         elif p.kind == "terminal":
             x0, x1, y0, y1 = B.terminal_body()
             w = B.TERMINAL_WIRES

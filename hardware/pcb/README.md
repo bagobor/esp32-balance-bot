@@ -8,6 +8,8 @@ battery and the switch, and a holder for the fuse. Revision 3 makes the
 four resistors, the small capacitor and the diode surface-mount parts, so
 that an assembly service's machine can place them for little money, and
 puts a small switch under each driver in place of the solder jumpers.
+Revision 4 makes those two switches surface-mount parts as well, so that
+the machine places them too.
 
 ![The board with all its parts soldered in and the fuse pushed in, as a 3D model](../../docs/img/pcb_3d.png)
 
@@ -19,7 +21,7 @@ less than a board that has run a robot. Order the smallest quantity first.
 
 ## Order it
 
-Upload [balance-bot-pcb-rev3.zip](balance-bot-pcb-rev3.zip) to a board
+Upload [balance-bot-pcb-rev4.zip](balance-bot-pcb-rev4.zip) to a board
 house. It holds the nine files of the [`gerbers`](gerbers) folder:
 
 | File | Contents |
@@ -28,7 +30,7 @@ house. It holds the nine files of the [`gerbers`](gerbers) folder:
 | `balance-bot-B_Cu.gbl` | copper, bottom |
 | `balance-bot-F_Mask.gts` | solder mask openings, top |
 | `balance-bot-B_Mask.gbs` | solder mask openings, bottom |
-| `balance-bot-F_Paste.gtp` | solder paste, top: the twelve pads of the six surface-mount parts |
+| `balance-bot-F_Paste.gtp` | solder paste, top: the 28 pads of the eight surface-mount parts |
 | `balance-bot-F_Silkscreen.gto` | printed labels, top |
 | `balance-bot-Edge_Cuts.gm1` | board outline |
 | `balance-bot-PTH.drl` | plated holes |
@@ -88,20 +90,20 @@ The board takes 22 parts, all on the top side:
 
 | | Parts | Solder joints |
 |---|---|---|
-| Surface-mount: `R1` to `R4`, `C3` (size 0805) and `D1` (SOD-123) | 6 | 12 |
-| With pins in holes: the sockets and pin headers `J1` to `J10`, the terminal block `J11`, the fuse holder `XF1`, the capacitors `C1` and `C2`, the switches `S1` and `S2` | 16 | 123 |
+| Surface-mount: `R1` to `R4`, `C3` (size 0805), `D1` (SOD-123) and the switches `S1` and `S2` | 8 | 28 |
+| With pins in holes: the sockets and pin headers `J1` to `J10`, the terminal block `J11`, the fuse holder `XF1`, the capacitors `C1` and `C2` | 14 | 107 |
 
 There are two ways to have soldering done for you, and the
 [`assembly`](assembly) folder has the files for both:
 
 | File | Contents |
 |---|---|
-| [`balance-bot-bom-jlcpcb-rev3.csv`](assembly/balance-bot-bom-jlcpcb-rev3.csv) | the six surface-mount parts with JLCPCB's stock numbers, in the columns JLCPCB's upload asks for |
-| [`balance-bot-placement-rev3.csv`](assembly/balance-bot-placement-rev3.csv) | where the machine puts each of those six: centre, side and rotation ("pick and place", "centroid" or "CPL" file) |
-| [`balance-bot-bom-rev3.csv`](assembly/balance-bot-bom-rev3.csv) | the full parts list, all 22 parts: name on the board, quantity, maker, maker's part number, package, a note on polarity. Its columns are those of PCBWay's sample list; any spreadsheet opens it. |
-| [`balance-bot-assembly-rev3.png`](assembly/balance-bot-assembly-rev3.png) | the assembly drawing: where each part goes and which way round |
+| [`balance-bot-bom-jlcpcb-rev4.csv`](assembly/balance-bot-bom-jlcpcb-rev4.csv) | the eight surface-mount parts with JLCPCB's stock numbers, in the columns JLCPCB's upload asks for |
+| [`balance-bot-placement-rev4.csv`](assembly/balance-bot-placement-rev4.csv) | where the machine puts each of those eight: centre, side and rotation ("pick and place", "centroid" or "CPL" file) |
+| [`balance-bot-bom-rev4.csv`](assembly/balance-bot-bom-rev4.csv) | the full parts list, all 22 parts: name on the board, quantity, maker, maker's part number, package, a note on polarity. Its columns are those of PCBWay's sample list; any spreadsheet opens it. |
+| [`balance-bot-assembly-rev4.png`](assembly/balance-bot-assembly-rev4.png) | the assembly drawing: where each part goes and which way round |
 
-![The assembly drawing](assembly/balance-bot-assembly-rev3.png)
+![The assembly drawing](assembly/balance-bot-assembly-rev4.png)
 
 Left for you either way, and marked "not fitted" in the full list and the
 drawing:
@@ -117,13 +119,15 @@ drawing:
   the terminal block, and setting the
   [switches for your drivers](#switches-for-the-driver-type)
 
-### The cheap way: the six small parts placed by machine
+### The cheap way: the surface-mount parts placed by machine
 
-The six surface-mount parts are the fiddly ones to solder by hand, and
-they are what a machine places cheaply. All six were chosen from the parts
-[JLCPCB](https://jlcpcb.com/) keeps loaded in its machines ("Basic"
+The eight surface-mount parts are the fiddly ones to solder by hand, and
+they are what a machine places cheaply. Six of them were chosen from the
+parts [JLCPCB](https://jlcpcb.com/) keeps loaded in its machines ("Basic"
 parts), for which its low-cost assembly charges no extra fee per kind of
-part:
+part. No surface-mount DIP switch was found among those, so the two
+switches are an "Extended" part, which JLCPCB loads for the order: one
+fee for the one kind, both switches together.
 
 | | Part | Maker's number | JLCPCB / LCSC number |
 |---|---|---|---|
@@ -133,44 +137,57 @@ part:
 | `R4` | resistor 22 kΩ, 1 %, 0805 | UNI-ROYAL 0805W8F2202T5E | C17560 |
 | `C3` | ceramic capacitor 100 nF, 50 V, X7R, 0805 | YAGEO CC0805KRX7R9BB104 | C49678 |
 | `D1` | Schottky diode 1 A, 40 V, SOD-123 | JSCJ B5819W | C8598 |
+| `S1`, `S2` | DIP switch, 4 ways, surface-mount, slides on top (Extended) | YE DSIC04LSGET | C54950 |
 
-The sockets, headers, the terminal block, the fuse holder, the two large
-capacitors and the two switches stay yours to solder: 16 parts, all with
-pins in holes 2.5 mm or more apart, which is easy work with any iron.
-They are left out on purpose. No 100 µF capacitor and no DIP switch was
-found among the Basic parts, and every part from outside that list adds a
-fee of its own, as does soldering pins by hand.
+The sockets, headers, the terminal block, the fuse holder and the two
+large capacitors stay yours to solder: 14 parts, all with pins in holes
+2.5 mm or more apart, which is easy work with any iron. They are left out
+on purpose. No 100 µF capacitor was found among the Basic parts, and every
+part from outside that list adds a fee of its own, as does soldering pins
+by hand.
+
+To save the switches' fee, delete their line from
+`balance-bot-bom-jlcpcb-rev4.csv` before uploading it, or leave them
+unselected where JLCPCB lists the matched parts, and solder them yourself:
+their leads are 2.54 mm apart and stand out from the body, so an iron
+reaches each one.
 
 Going by JLCPCB's help pages:
 
 1. Upload the archive and choose the board's settings as above.
 2. Add assembly: the top side, the low-cost ("economic") kind.
-3. Upload `balance-bot-bom-jlcpcb-rev3.csv` as the parts list (BOM) and
-   `balance-bot-placement-rev3.csv` as the placement (CPL) file. The
+3. Upload `balance-bot-bom-jlcpcb-rev4.csv` as the parts list (BOM) and
+   `balance-bot-placement-rev4.csv` as the placement (CPL) file. The
    stock numbers are in the column `JLCPCB Part #`; some of JLCPCB's
    pages call that column `LCSC Part #`. If the upload does not recognise
    it, point it at that column by hand.
-4. In the list of matched parts, check that all six are found, in stock
-   and marked Basic. For one that is not, see the table of
+4. In the list of matched parts, check that all eight are found and in
+   stock, the resistors, the capacitor and the diode marked Basic and the
+   switch Extended. For one that is not, see the table of
    [replacements](#replacements) below.
-5. In the picture of the placed parts, compare `D1` with the assembly
-   drawing: its bar, the cathode, is on the left when the board's front
-   edge is up, as the bar printed on the board. Turn the part in the
-   preview if it shows otherwise. Makers' reels hold diodes in different
-   directions, and the file cannot know which way this reel's does. The
-   resistors and `C3` work either way round.
+5. In the picture of the placed parts, compare `D1`, `S1` and `S2` with the
+   assembly drawing, with the board's front edge up. `D1`'s bar, the
+   cathode, is on the left, as the bar printed on the board. Each switch
+   has its pin 1 at the left end of the lower row, beside the printed `1`
+   and right below the driver's `MS1` pin, so that its slides read 1 to 4
+   from left to right. Turn a part in the preview if it shows otherwise:
+   makers' reels hold parts in different directions, and the file cannot
+   know which way this reel's does. The resistors and `C3` work either
+   way round.
 
 The placement file gives each part's centre in millimetres from the
 board's lower left corner, the same origin as the fabrication files, and
-its rotation anticlockwise. All six lie along the board's long side, at
-rotation 0.
+its rotation anticlockwise. All eight are at rotation 0: the six with two
+pads lie along the board's long side, the diode's bar on the left; the
+switches have their rows of leads along it, pin 1 at the left of the row
+nearer the board's rear edge.
 
 What this costs has not been quoted. Price lists that others have written
 up (late 2026) put JLCPCB's low-cost assembly at about 8 USD for setup,
 about 1.50 USD for the paste stencil and a fraction of a cent per solder
 joint, plus the parts, which cost cents; a part from outside the Basic
-list adds about 3 USD per kind. The board house's own price page is what
-counts.
+list adds about 3 USD per kind, which here is the switch. The board
+house's own price page is what counts.
 
 ### Everything soldered in
 
@@ -189,20 +206,19 @@ At [PCBWay](https://www.pcbway.com/), going by their help pages:
    | | |
    |---|---|
    | Different parts (lines in the list) | 15 |
-   | Surface-mounted parts | 6, with 12 pads |
-   | Parts with pins in holes (through-hole) | 16, with 123 pins |
+   | Surface-mounted parts | 8, with 28 pads |
+   | Parts with pins in holes (through-hole) | 14, with 107 pins |
    | Sides with parts | one, the top |
 
 3. Upload the full parts list, the placement file and the drawing.
 4. Put this in the note to the engineer:
 
-   > All parts are on the top side. D1, R1 to R4 and C3 are surface-mount,
-   > positions in the placement file; D1: cathode bar to the left, as
-   > printed on the board. All other parts are through-hole; positions and
-   > polarity are in the assembly drawing. C1 and C2: + lead in the square
-   > pad. S1 and S2: slide 1 at the end marked 1; solder them before the
-   > sockets J3 to J6 beside them. J10: long pins up. J11: wire openings
-   > towards the board's edge. Leave the holes IN+, IN-, OUT+ and OUT-
+   > All parts are on the top side. D1, R1 to R4, C3, S1 and S2 are
+   > surface-mount, positions in the placement file; D1: cathode bar to the
+   > left, as printed on the board; S1 and S2: pin 1 at the printed 1. All
+   > other parts are through-hole; positions and polarity are in the
+   > assembly drawing. C1 and C2: + lead in the square pad. J10: long pins
+   > up. J11: wire openings towards the board's edge. Leave the holes IN+, IN-, OUT+ and OUT-
    > open. Do not supply or fit a fuse in XF1.
 
 PCBWay's engineers go through the files and the parts list before the price
@@ -219,7 +235,7 @@ A replacement works if it keeps to this:
 | `D1` | a Schottky diode for 1 A and 20 V or more in a SOD-123 package |
 | Sockets and pin headers | one row, 2.54 mm apart, straight; sockets about 8.5 mm high, for 0.64 mm square pins |
 | `C1`, `C2` | 100 µF, 25 V or more, no wider than 6.3 mm, leads 2.5 mm apart |
-| `S1`, `S2` | DIP switch with 4 ways and 8 pins, pins 2.54 mm apart in two rows 7.62 mm apart, slides on top. The body no wider than 9.9 mm across the two rows and no taller than 8.5 mm: there are 10.16 mm between the two socket strips, and the driver's board hangs about 11 mm above this one. |
+| `S1`, `S2` | surface-mount DIP switch with 4 ways and 8 gull-wing leads 2.54 mm apart, slides on top. The pads' centres are 8.89 mm apart across the two rows and each pad is 1.7 mm long, so the leads should measure about 9.3 to 9.8 mm from tip to tip, as on the kangshen DSIC04LSGET (LCSC C3293154) and the E-Switch KAE04TGGT. No more than 11.2 mm long, 9.8 mm across over the leads and 4.2 mm high: it stands between the two socket strips, and the driver's board hangs about 11 mm above this one. A through-hole DIP switch does not fit this revision; revision 3 took one. |
 | `J11` | 4 screw terminals 3.5 mm apart in one row, wires going in from the side, pins for 1.2 mm holes, the body no more than 4.5 mm behind the pins and 3.1 mm in front of them |
 | `XF1` | no replacement: the four holes are those of this Keystone holder, and holders of other makers have other patterns |
 
@@ -231,8 +247,11 @@ A replacement works if it keeps to this:
   holes left open, and every lead is thinner than its hole even when the
   hole comes out 0.08 mm small (the closest are the header pins, 0.9 mm
   across their corners in 1.0 mm holes). Every line of the placement file
-  is the middle of that part's two solder paste openings, and the short
-  list holds the six surface-mount parts and nothing else. Seen from
+  is the middle of that part's solder paste openings, turned so that its
+  pin 1 lands on the pad of pin 1, and the short list holds the eight
+  surface-mount parts and nothing else. A switch of the largest size
+  allowed above ends 0.18 mm short of the socket strips beside it and
+  leaves 6.8 mm to the driver's board over it. Seen from
   above, the surface-mount parts stay at least 0.3 mm clear of each other
   and of whatever is soldered in beside them (the closest is `D1`, 0.47 mm
   from the socket `J1`), and the terminal block, the fuse holder and the
@@ -243,19 +262,22 @@ A replacement works if it keeps to this:
 - The six stock numbers were read one by one on JLCPCB's part pages in
   December 2026, each marked Basic there. None of those pages showed how
   many are in stock, and which parts are Basic changes over time: step 4
-  above is the check. That no Basic 100 µF capacitor or DIP switch exists
-  is the result of a search, not of JLCPCB's own filter.
+  above is the check. That no Basic 100 µF capacitor or surface-mount DIP
+  switch exists is the result of a search, not of JLCPCB's own filter.
+- The switch, C54950, was read on LCSC's page in December 2026: an
+  Extended part, 3,093 in stock. PCBWay keeps no public parts catalogue
+  to compare against; its engineers buy what the full list names.
 - The pads of `D1` are a common land pattern for SOD-123 (pad centres
   3.175 mm apart), not one taken from this maker's data sheet.
 - Of the nine part numbers with pins in holes, seven were looked up at
   their makers or at distributors, with their dimensions.
   `PRPC003SAAN-RC` and `PRPC008SAAN-RC` are the same series as the
   4-pin header in another length and were not looked up themselves.
-- The DIP switch named, CTS 208-4, was looked up for its body. DIP
-  switches of other makers are up to 9.9 mm wide, which leaves 0.13 mm to
-  each socket strip: solder the switch first, and if yours is wider than
-  that, it does not fit. The thickness of its pins is a typical figure,
-  not read from CTS's drawing.
+- The switch's pads are drawn from the dimensions on the drawings of the
+  DSIC04LSGET and the KAE04TGGT (lead span, lead width, body), not from a
+  land pattern either maker publishes; its height is read from those
+  drawings' side views. Which way round JLCPCB's own footprint of C54950
+  turns pin 1 is not known: step 5 above is the check.
 
 ## What is on it
 
@@ -299,7 +321,8 @@ value beside them. What is different:
   the corner marked `ANTENNA`. Nothing stands there, and the only copper
   under it is one track on the bottom that crosses under its front corner.
 - **A switch for the driver type** under each driver, described below,
-  instead of wires left out.
+  instead of wires left out. It is surface-mount, placed with the small
+  parts.
 - The 5 V converter stands on four wire legs in the holes marked `IN+`,
   `IN-`, `OUT+` and `OUT-`. They are 18 mm apart along the module and
   13 mm across it, which fits the common 22 × 17 mm MP1584 module. Modules
@@ -344,23 +367,24 @@ from the wrong end: go by the board's `1`, not by the switch's.
 
 ### Soldering
 
-For a bare board. One [ordered with its six small parts placed](#the-cheap-way-the-six-small-parts-placed-by-machine)
+For a bare board. One [ordered with its surface-mount parts placed](#the-cheap-way-the-surface-mount-parts-placed-by-machine)
 arrives with step 1 done, one [ordered with everything soldered in](#everything-soldered-in)
-with steps 1 to 3 and the capacitors of step 5.
+with steps 1 and 2 and the capacitors of step 4.
 
-1. the six surface-mount parts, while the board still lies flat: put a
+1. the eight surface-mount parts, while the board still lies flat: put a
    little solder on one pad, slide the part in with tweezers while that
    solder is molten, then solder the other end. `D1` with its bar at the
-   printed bar.
-2. the two switches, slide 1 at the `1`. They go in before the sockets
-   beside them, between which they fit closely.
-3. the sockets and pin headers, with a driver or the ESP32 board plugged
+   printed bar. The switches with pin 1 at the `1`: tack two opposite
+   corner leads, check that every lead sits on its pad, then solder the
+   rest. They go in before the sockets beside them, which leave little
+   room for the iron.
+2. the sockets and pin headers, with a driver or the ESP32 board plugged
    in while soldering, so that they stand straight; the terminal block
    with its wire openings towards the board's edge; the fuse holder
-4. the 5 V converter, already set to 5.0 V, on its four legs
-5. the two large capacitors, + lead in the square pad, and the IMU, flat
+3. the 5 V converter, already set to 5.0 V, on its four legs
+4. the two large capacitors, + lead in the square pad, and the IMU, flat
    on its pin header
-6. set the [switches](#switches-for-the-driver-type) for your drivers
+5. set the [switches](#switches-for-the-driver-type) for your drivers
 
 In the robot, screw the board to its posts before plugging in the ESP32
 board, which covers part of the rear left screw. Then screw the two leads
@@ -399,9 +423,9 @@ them with `board.py`:
   but the switch.
 - every pin and lead has a plated hole of the right size with copper
   around it on both sides
-- every surface-mount part has its two pads on the top, of the size its
+- every surface-mount part has its pads on the top, of the size its
   package asks for, with no hole in or beside them, and solder paste on
-  exactly those twelve pads and nowhere else
+  exactly those 28 pads and nowhere else
 - the distances in the table above, hole to hole, hole and copper to the
   edge, and holes to the copper of other nets
 - the motor supply is 2 mm wide all the way: from the battery's terminal
@@ -414,21 +438,24 @@ them with `board.py`:
   the mounting holes are on its posts
 
 [`pcbfaults.py`](../cad/pcbfaults.py) shows that these checks can fail. It
-breaks a copy of the files one fault at a time: each of the 267 track
-pieces removed in turn, a track across each of the 110 pairs of
+breaks a copy of the files one fault at a time: each of the 240 track
+pieces removed in turn, a track across each of the 86 pairs of
 neighbouring pins of different nets, across the two pads of each
-surface-mount part and across each way of each switch, a track stopping
+resistor, capacitor and diode and across each way of each switch, a track stopping
 just short of the next pin, thin tracks, small pads, a pad on the wrong
 side, holes moved, missing or added, paste missing, too large or in the
 wrong place, a gap in the outline, mask and labels in the wrong place.
 Every fault is caught, apart from track pieces whose copper is there
-twice.
+twice and one piece that closes a loop: under `S2`, a via of the 3.3 V
+supply touches a 3.3 V track beside it, so the way from the switch to the
+right driver's `VDD` is made twice. That costs nothing electrically, and
+the script reports it apart.
 
 Revision 2's files were also opened in [tracespace view](https://tracespace.io/view/),
 a Gerber viewer that shares no code with this project, which recognised
 every file as the right layer and drew both sides as this project's own
-pictures do. Revision 3's files come from the same writer but **have not
-been opened in an outside viewer**: the board house's preview is the first
+pictures do. The files of revisions 3 and 4 come from the same writer but
+**have not been opened in an outside viewer**: the board house's preview is the first
 one.
 
 What has **not** been done:
@@ -441,8 +468,8 @@ What has **not** been done:
 - The switch settings for DRV8825 and TMC2209 follow the drivers' data
   sheets and have not been tried.
 - Whether a driver sits fully in its sockets over the switch has only
-  been worked out: an 8.5 mm switch under a driver on 8.5 mm sockets with
-  2.5 mm of plastic on its pins leaves 2.5 mm. Drivers with parts on
+  been worked out: a switch 4.2 mm high under a driver on 8.5 mm sockets
+  with 2.5 mm of plastic on its pins leaves 6.8 mm. Drivers with parts on
   their underside, as many TMC2209 boards have, leave less.
 - The converter module's hole pattern is that of one common module.
 - The ESP32 board's outline, and how far its antenna hangs over, are taken

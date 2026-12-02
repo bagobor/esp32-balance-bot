@@ -16,12 +16,12 @@ of the soldered wires.  What differs from the perfboard:
     holes.  The board is longer than the perfboard for them
   - the resistors, the small capacitor and the diode are surface-mount parts
     on the top side (board.SMD), which an assembler's machine places; the
-    sockets, the pin headers, the two electrolytic capacitors, the switches,
-    the terminal block and the fuse holder keep their holes
+    sockets, the pin headers, the two electrolytic capacitors, the terminal
+    block and the fuse holder keep their holes
   - the step-size pins and the RESET-SLEEP link of each driver go through a
-    four-way DIP switch under that driver (board.switch_holes()), so the
+    four-way DIP switch under that driver (board.switch_pads()), so the
     three kinds of driver in docs/wiring.md are a matter of setting it instead of leaving a
-    wire out
+    wire out.  The switches are surface-mount parts as well, placed by the same machine
 
 There is no drawing behind this file: the tracks are routed here, on a
 0.635 mm grid, each time it runs.  pcbcheck.py then reads the written files
@@ -46,7 +46,7 @@ import params as P  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 NAME = "balance-bot"
-REV = "3"
+REV = "4"
 
 # -- the board (mm, origin at its centre, robot axes: +Y is the front) --------
 L, W = P.FAB_PCB_L, P.FAB_PCB_W
@@ -71,7 +71,6 @@ VIA_TO_PAD = 0.2        # a via's copper to a surface-mount part's pad, also of 
 
 # drill, pad
 PAD_HEADER = (1.0, 1.6)
-PAD_SWITCH = (0.8, 1.6)         # the DIP switches
 PAD_CAN = (0.8, 1.8)            # electrolytic capacitors
 PAD_CONVERTER = (1.2, 2.4)
 PAD_TERMINAL = (1.2, 2.4)       # the terminal block: 0.9 mm pins
@@ -113,14 +112,14 @@ def key(pos):
 # ---------------------------------------------------------------------------
 def switches():
     """The ways of the DIP switch under each driver: (way, side, the driver
-    holes it serves, its pin joined to the first of them, its other pin).
+    holes it serves, its pad joined to the first of them, its other pad).
     The other pin of a step-size way is on the driver's 3.3 V rail, that of
     RS is joined to the driver's SLEEP pin."""
     out = []
     for side in B.DRIVER_COL:
-        for (way, a, b), pin in zip(B.switch_holes(side), B.SWITCH_PINS):
+        for (way, a, b), pin in zip(B.switch_pads(side), B.SWITCH_PINS):
             holes = [B.driver_hole(side, pin)] + ([B.driver_hole(side, "SLP")] if way == "RS" else [])
-            out.append((way, side, holes, at(a), at(b)))
+            out.append((way, side, holes, B.place(a), B.place(b)))
     return out
 
 
@@ -165,8 +164,8 @@ def pads():
     for name, pos in B.CONVERTER_PADS.items():
         add(pos, PAD_CONVERTER, f"converter {name}", square=name == "IN+")
     for way, side, _holes, pa, pb in switches():
-        add(pa, PAD_SWITCH, f"{side} switch {way} a", square=way == B.SWITCH_WAYS[0])
-        add(pb, PAD_SWITCH, f"{side} switch {way} b")
+        add(pa, (0, B.SWITCH_PAD), f"{side} switch {way} a", layers=(0,), paste=True)
+        add(pb, (0, B.SWITCH_PAD), f"{side} switch {way} b", layers=(0,), paste=True)
     return out
 
 
@@ -240,11 +239,11 @@ def fixed_copper():
     for side in B.DRIVER_COL:
         mine = [w for w in switches() if w[1] == side]
         for way, _side, holes, pa, pb in mine:
-            # on the bottom: on top these four would close the way in between the driver's pins
-            out.append((1, *at(holes[0]), *pa, WIDTH["signal"], key(pa)))
-            if way == "RS":                                 # back to SLEEP, around the switch's last pin
+            # straight down from the driver's pin to the pad right below it, on the top: the pad is there only
+            out.append((0, *at(holes[0]), *pa, WIDTH["signal"], key(pa)))
+            if way == "RS":                                 # back to SLEEP, the next column, beside the switch's last pins
                 x, y = at(holes[1])
-                turn = [pb, (x + B.PITCH, pb[1] - B.PITCH), (x + B.PITCH, y + B.PITCH), (x, y)]
+                turn = [pb, (x, pb[1] - (x - pb[0])), (x, y)]
                 out += [(0, *a, *b, WIDTH["signal"], key(pb)) for a, b in zip(turn, turn[1:])]
         rail = [w[4] for w in mine if w[0] != "RS"]
         out.append((0, *rail[0], *rail[-1], WIDTH["logic"], key(rail[0])))
@@ -753,8 +752,8 @@ def silkscreen(layout):
     fx0, fx1, fy0, fy1 = B.fuse_holder_body()
     s.rect(fx0, fx1, fy0, fy1)
 
-    for side in B.DRIVER_COL:
-        s.rect(*B.switch_body(side))
+    for side in B.DRIVER_COL:                               # the switches' plastic, between their two rows of pads
+        s.rect(*B.switch_body(side, B.SWITCH_PLASTIC))
     for ref, _value, _use, a, b, _fit in B.SMALL:
         if ref not in B.SMD:                                # the two electrolytic capacitors
             (ax, ay), (bx, by) = at(a), at(b)
@@ -791,14 +790,14 @@ def silkscreen(layout):
         col = B.DRIVER_COL[side]
         s.text("EN", 1.0, B.x(col), y12 + 1.9, reach=1.5)
         s.text("DIR", 1.0, B.x(col + 7), y12 + 1.9, reach=1.5)
-        s.text("VMOT", 1.0, B.x(col) + 0.9, y17 - 1.9, reach=1.5)
+        s.text("VMOT", 1.0, B.x(col) + 0.9, y17 + 1.9, reach=1.5)     # beyond its socket: the switch's pin 8 inside
         s.text("GND", 1.0, B.x(col + 7) - 0.4, y17 - 1.9, reach=1.5)
-        for way, wside, _holes, pa, _pb in switches():      # under the switch: read before it is soldered in
+        bx0, bx1, by0, by1 = B.switch_body(side, B.SWITCH_PLASTIC)
+        for way, wside, _holes, pa, _pb in switches():      # under the switch, on the pictures of the board
             if wside == side:
-                s.text(way, 1.0, pa[0], pa[1] + 1.9, reach=1.5)
-        bx0, bx1, by0, by1 = B.switch_body(side)
-        s.text("1", 1.2, bx0 - 1.2, (by0 + by1) / 2, reach=1.5)                # the end for the switch's lever 1
-        s.text(f"{side.upper()} DRIVER", 1.0, (bx0 + bx1) / 2, y17 - 5.0, reach=3.0)
+                s.text(way, 1.0, pa[0], by0 + 1.2, reach=1.0)
+        s.text("1", 1.2, bx0 - 1.2, (by0 + by1) / 2, reach=1.5)                # the end of the switch's pin 1
+        s.text(f"{side.upper()} DRIVER", 0.9, (bx0 + bx1) / 2, (by0 + by1) / 2 + 1.0, reach=3.0)     # in the switch's outline
         s.text(f"{side.upper()} MOTOR", 1.1, B.x(B.motor_cols(side)[0] + 1.5), front, reach=2.0)
     s.text("FRONT", 1.3, B.x(B.STRIP_COL), front, reach=2.0)
     for (row, pin) in zip(B.STRIP_ROWS, B.STRIP_PINS):
@@ -837,7 +836,10 @@ def silkscreen(layout):
             (ax, ay), (bx, by) = at(a), at(b)
             away = -1 if a[0] < 12 else 1                   # towards the nearer side of the board
             s.text("+", 1.2, ax + away * 2.2, ay + (ay - by) * 0.9, reach=3.0)
-            s.text(f"{ref} {SILK_VALUE[ref]}", 1.0, (ax + bx) / 2 + away * 6.5, (ay + by) / 2, reach=6.0)
+            try:                                            # beside it, else right under it
+                s.text(f"{ref} {SILK_VALUE[ref]}", 1.0, (ax + bx) / 2 + away * 6.5, (ay + by) / 2, reach=3.0)
+            except RuntimeError:
+                s.text(f"{ref} {SILK_VALUE[ref]}", 1.0, (ax + bx) / 2, min(ay, by) - B.CAN_D / 2 + 0.2, reach=3.0)
     s.text(f"ESP32 BALANCE BOT   REV {REV}", 1.5, 0.0, B.y(B.ESP_J3_ROW) - 3.3, reach=1.5)
     return s.lines, s.moved
 

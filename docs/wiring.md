@@ -229,7 +229,8 @@ Five things differ from the description above:
   they go in first. The [circuit board page](../hardware/pcb/README.md#soldering)
   has the order of soldering.
 - The driver type is set with a 4-way DIP switch under each driver, as
-  listed [below](#stepper-drivers), not by leaving wires out.
+  listed [below](#stepper-drivers), not by leaving wires out. The
+  switches are surface-mount too and go in with the small parts.
 - The battery and the switch are screwed into a terminal block at the
   front left: battery + into `B+`, the switch's two wires into the two
   `SW` terminals, battery − into `B-`. Nothing is soldered to the board's

@@ -5,3 +5,4 @@ Comment,Designator,Footprint,JLCPCB Part #
 "Resistor 100 kohm 1 %, 0805",R3,0805,C149504
 "Resistor 22 kohm 1 %, 0805",R4,0805,C17560
 "Ceramic capacitor 100 nF 50 V X7R, 0805",C3,0805,C49678
+"DIP switch, 4 way, 2.54 mm, surface mount","S1,S2","SMD-8, gull-wing, 6.0 x 10.2 mm body",C54950

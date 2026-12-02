@@ -3,18 +3,18 @@
 Writes into hardware/pcb/assembly what an assembler asks for besides the
 fabrication files:
 
-  - the placement file of the six surface-mount parts (the resistors, the
-    small capacitor and the diode), which a machine places
-  - a short parts list of those six alone, with their stock numbers in
+  - the placement file of the eight surface-mount parts (the resistors, the
+    small capacitor, the diode and the two DIP switches), which a machine
+    places
+  - a short parts list of those eight alone, with their stock numbers in
     JLCPCB's parts library
   - the parts list of everything that is soldered in, in the columns of
     PCBWay's sample
   - a drawing that shows where each part goes and which way round
 
-The cheap order has the six surface-mount parts placed and leaves the parts
-with pins (the sockets, the pin headers, the two large capacitors, the two
-DIP switches, the terminal block and the fuse holder) to whoever builds the
-robot; the full order has those soldered in as well, by hand.  The boards
+The cheap order has the eight surface-mount parts placed and leaves the parts
+with pins (the sockets, the pin headers, the two large capacitors, the
+terminal block and the fuse holder) to whoever builds the robot; the full order has those soldered in as well, by hand.  The boards
 that plug in or have no maker's part number (the ESP32 board, the drivers,
 the IMU, the 5 V converter), the fuse and the wires in the terminal block
 are left to the builder either way.
@@ -55,20 +55,21 @@ KINDS = {
                   "1 x 3, 2.54 mm pitch", PIN),
     "can": Kind("Panasonic", "ECA-1EM101", "Aluminium electrolytic capacitor 100 uF 25 V",
                 "Radial, 6.3 x 11.2 mm, 2.5 mm lead spacing", 0.5, 6.3),
-    # a DIP switch's pin is a flat strip, about 0.5 x 0.25 mm: its width across the corners
-    "switch": Kind("CTS Electrocomponents", "208-4", "DIP switch, 4 way, 2.54 mm, slides on top",
-                   "DIP-8, rows 7.62 mm apart", math.hypot(0.51, 0.25)),
     "terminal": Kind("Phoenix Contact", "1984633", "Screw terminal block, 4 way, 3.5 mm pitch",
                      "1 x 4, 3.5 mm pitch, horizontal", 0.9),
     "fuseholder": Kind("Keystone Electronics", "3557-2", "Holder for an ATO/ATC blade fuse, 30 A",
                        "4 pins, 13.5 x 3.4 mm", math.hypot(1.57, 0.41)),
-    # the six a machine places: all in JLCPCB's basic parts when chosen (December 2026)
+    # the eight a machine places: all in JLCPCB's basic parts when chosen (December 2026), but the switch, an
+    # extended part (in stock at LCSC: 3,093; a second maker's, kangshen DSIC04LSGET, is C3293154).  The
+    # E-Switch KAE04TGGT fits the same pads
     "R1": Kind("UNI-ROYAL", "0805W8F4701T5E", "Resistor 4.7 kohm 1 %, 0805", "0805", lcsc="C17673"),
     "R2": Kind("UNI-ROYAL", "0805W8F3300T5E", "Resistor 330 ohm 1 %, 0805", "0805", lcsc="C17630"),
     "R3": Kind("UNI-ROYAL", "0805W8F1003T5E", "Resistor 100 kohm 1 %, 0805", "0805", lcsc="C149504"),
     "R4": Kind("UNI-ROYAL", "0805W8F2202T5E", "Resistor 22 kohm 1 %, 0805", "0805", lcsc="C17560"),
     "C3": Kind("YAGEO", "CC0805KRX7R9BB104", "Ceramic capacitor 100 nF 50 V X7R, 0805", "0805", lcsc="C49678"),
     "D1": Kind("JSCJ", "B5819W", "Schottky diode 1 A 40 V, SOD-123", "SOD-123", lcsc="C8598"),
+    "switch": Kind("YE", "DSIC04LSGET", "DIP switch, 4 way, 2.54 mm, surface mount",
+                   "SMD-8, gull-wing, 6.0 x 10.2 mm body", lcsc="C54950"),
 }
 FIT = 0.08                                      # a hole may come out this much smaller than drawn
 CLEAR_BLOCK = 0.5                               # around the terminal block, the fuse holder and the fuse
@@ -84,8 +85,30 @@ def kind_of(part):
 
 
 def placed(kind):
-    """Whether a machine places it: a surface-mount part."""
-    return kind.package in B.FOOTPRINT
+    """Whether a machine places it: a surface-mount part, with a stock number."""
+    return bool(kind.lcsc)
+
+
+def side_of(ref):
+    """The driver whose switch that is."""
+    return next(side for side, r in B.SWITCH_REF.items() if r == ref)
+
+
+def machine_parts():
+    """[(ref, centre, how far it is turned anticlockwise, its pads in the
+    order of its pin numbers, where its pin 1 is at 0 seen from its centre)]
+    of the parts a machine places.  At 0 a resistor, capacitor or diode lies
+    along x, its first end (a diode's bar) on the left; a DIP switch has its
+    two rows of pins along x, pin 1 at the left end of the lower row (-y),
+    pins 1 to 4 left to right in that row, 5 to 8 right to left in the other."""
+    out = []
+    for ref, (footprint, centre, turn) in B.SMD.items():
+        a, b, _size = B.smd_pads(ref)
+        out.append((ref, centre, turn, [a, b], (-B.FOOTPRINT[footprint][0] / 2, 0.0)))
+    for side, ref in B.SWITCH_REF.items():
+        out.append((ref, B.switch_centre(side), 0, B.switch_pins(side),
+                    (-(len(B.SWITCH_WAYS) - 1) / 2 * B.PITCH, -B.SWITCH_PAD_AT)))
+    return out
 
 
 def parts():
@@ -115,16 +138,15 @@ def parts():
         if ref not in B.SMD:
             out.append(Part(ref, "can", [pcb.at(a), pcb.at(b)],
                             "polarised: + lead in the square pad, marked + on the board", "can"))
-    for side in B.DRIVER_COL:
-        out.append(Part(B.SWITCH_REF[side], "switch", [pcb.at(h) for _way, a, b in B.switch_holes(side) for h in (a, b)],
-                        f"between the {side} driver's sockets, slide 1 at the end marked 1; "
-                        "solder it before those sockets, the fit is close", "switch"))
     out.append(Part(f"J{n + 2}", "terminal", [B.POWER_PADS[pin] for pin in B.TERMINAL_PINS],
                     "wire openings towards the board's edge", "block"))
     out.append(Part("XF1", "fuseholder", [B.POWER_PADS[pin] for end in B.FUSE_ENDS for pin in end],
                     "holder for the fuse F1; fits either way round", "block"))
     smd = [Part(ref, ref, [], "polarised: bar (cathode) to the left, as the bar on the board" if ref == "D1" else "", "smd")
            for ref in B.SMD]
+    smd += [Part(B.SWITCH_REF[side], "switch", [],
+                 "between its driver's sockets; pin 1 at the end marked 1, right below the driver's MS1 pin", "switch")
+            for side in B.DRIVER_COL]
     return smd + out
 
 
@@ -204,7 +226,7 @@ def placement():
     text = io.StringIO()
     w = csv.writer(text, lineterminator="\r\n")
     w.writerow(PLACE_HEAD)
-    for ref, (_footprint, (cx, cy), turn) in B.SMD.items():
+    for ref, (cx, cy), turn, _pads, _first in machine_parts():
         w.writerow([ref, f"{cx + pcb.L / 2:.4f}", f"{cy + pcb.W / 2:.4f}", "Top", turn])
     return text.getvalue()
 
@@ -305,35 +327,41 @@ def check(gerbers, table, short, where):
     rows = list(csv.DictReader(io.StringIO(short)))
     listed = sorted(ref for r in rows for ref in r["Designator"].split(","))
     numbered = all(re.fullmatch(r"C\d+", r["JLCPCB Part #"]) and r["Comment"] and r["Footprint"] for r in rows)
+    machine = {ref: (pads, first) for ref, _centre, _turn, pads, first in machine_parts()}
     out.append(("machine-placed parts list: the surface-mount parts and no others, each with a stock number",
-                f"{len(rows)} lines, {len(listed)} parts", listed == sorted(B.SMD) and numbered))
+                f"{len(rows)} lines, {len(listed)} parts", listed == sorted(machine) and numbered))
 
-    # the placement file against the solder paste: each part in the middle of two openings, lying as they lie
+    # the placement file against the solder paste: each part in the middle of as many openings as it has pads,
+    # and its pin 1, turned as the file says, on the pad that is pin 1 (a diode's bar on the pad it belongs on)
     rows = list(csv.DictReader(io.StringIO(where)))
     paste, wrong = [(s[1], s[2]) for s in made.paste], []
     for r in rows:
-        x, y, turn = float(r["Mid X"]) - pcb.L / 2, float(r["Mid Y"]) - pcb.W / 2, int(r["Rotation"])
-        near = sorted(paste, key=lambda q: math.dist(q, (x, y)))[:2]
-        if len(near) < 2 or math.dist(near[0], (x, y)) > 2.0 or math.dist(near[1], (x, y)) > 2.0:
-            wrong.append(f"{r['Designator']}: no two paste openings there")
+        ref = r["Designator"]
+        if ref not in machine:
+            wrong.append(f"{ref}: not a part a machine places")
             continue
-        (ax, ay), (bx, by) = near
-        if math.dist(((ax + bx) / 2, (ay + by) / 2), (x, y)) > 0.01:
-            wrong.append(f"{r['Designator']}: not in the middle of its pads")
-        if (abs(ay - by) < 0.01) != (turn % 180 == 0) or (abs(ax - bx) < 0.01) != (turn % 180 == 90):
-            wrong.append(f"{r['Designator']}: turned {turn}, its pads lie otherwise")
+        x, y, turn = float(r["Mid X"]) - pcb.L / 2, float(r["Mid Y"]) - pcb.W / 2, int(r["Rotation"])
+        pads, (fx, fy) = machine[ref]
+        reach = max(math.dist(q, (x, y)) for q in pads) + 0.5
+        near = sorted(paste, key=lambda q: math.dist(q, (x, y)))[:len(pads)]
+        if len(near) < len(pads) or any(math.dist(q, (x, y)) > reach for q in near):
+            wrong.append(f"{ref}: no {len(pads)} paste openings there")
+            continue
+        if math.dist((sum(q[0] for q in near) / len(near), sum(q[1] for q in near) / len(near)), (x, y)) > 0.01:
+            wrong.append(f"{ref}: not in the middle of its pads")
+        c, s_ = round(math.cos(math.radians(turn))), round(math.sin(math.radians(turn)))
+        one = (x + fx * c - fy * s_, y + fx * s_ + fy * c)
+        if math.dist(one, pads[0]) > 0.01 or min(math.dist(one, q) for q in near) > 0.01:
+            wrong.append(f"{ref}: turned {turn}, its pin 1 would not be on the pad of pin 1")
         if r["Layer"] != "Top":
-            wrong.append(f"{r['Designator']}: not on the top")
+            wrong.append(f"{ref}: not on the top")
         paste = [q for q in paste if q not in near]
-    if sorted(r["Designator"] for r in rows) != sorted(B.SMD):
+    if sorted(r["Designator"] for r in rows) != sorted(machine):
         wrong.append("not one line for each surface-mount part")
     if paste:
         wrong.append(f"{len(paste)} paste openings without a part")
-    stripe = B.smd_pads("D1")[0][0] < B.SMD["D1"][1][0]     # the first end, the stripe, on the left: turned 0
-    if stripe != (B.SMD["D1"][2] == 0):
-        wrong.append("D1: its bar is not where its rotation says")
-    out.append(("placement file: every surface-mount part in the middle of its two solder paste openings, "
-                "on the top, turned as its pads lie",
+    out.append(("placement file: every surface-mount part in the middle of its solder paste openings, "
+                "on the top, turned so that its pin 1 (a diode's bar) is on the pad of pin 1",
                 f"{len(rows)} parts" if not wrong else "; ".join(wrong[:3]), not wrong))
     return out
 
@@ -370,7 +398,7 @@ def drawing(gerbers, all_parts):
     notes = ["All parts on this side, the top (the side with the printing). Nothing on the bottom.",
              "D1: bar (cathode) to the left, as the bar printed on the board.   "
              "C1, C2: + lead in the square pad, marked +.",
-             f"{s1}, {s2}: slide 1 at the end marked 1. Solder them before the sockets beside them: the fit is close.",
+             f"{s1}, {s2}: pin 1 at the end marked 1, bottom left here: way 1 right below the driver's MS1 pin.",
              "J10: long pins up. J11: wire openings towards the board's edge.",
              "Dashed: not fitted. Leave the holes IN+, IN-, OUT+ and OUT- open. No fuse in XF1.",
              f"Set {s1} and {s2} before the drivers go in.   A4988: all four ON.   DRV8825: 1 and 2 OFF.   "
@@ -440,19 +468,24 @@ def drawing(gerbers, all_parts):
             text(p.ref, cx + sx * ((x1 - x0) / 2 + 0.6), cy + sy * ((y1 - y0) / 2 + 1.3), 1.5, bold=True,
                  anchor={-1: "rm", 0: "mm", 1: "lm"}[sx], halo=BOARD)
             continue
-        (ax, ay), (bx, by) = p.holes[0], p.holes[-1]
-        cx, cy = (ax + bx) / 2, (ay + by) / 2
-        if p.fit == "switch":                               # the body, its pins, the four slides and their numbers
-            x0, x1, y0, y1 = B.switch_body(next(side for side in B.DRIVER_COL if B.SWITCH_REF[side] == p.ref))
+        if p.fit == "switch":                               # its leads on the pads, the body, the four slides, their numbers
+            side = side_of(p.ref)
+            x0, x1, y0, y1 = B.switch_body(side, B.SWITCH_PLASTIC)
+            cx, cy = B.switch_centre(side)
+            for x, y in B.switch_pins(side):
+                out = 1 if y > cy else -1
+                box(x - 0.3, x + 0.3, *sorted((cy + out * B.SWITCH_PLASTIC / 2, y + out * 0.5)),
+                    fill=SILVER, outline=INK, width=int(0.08 * k))
             box(x0, x1, y0, y1, fill=colour, outline=INK, width=int(0.12 * k))
-            for x, y in p.holes:
-                hole(x, y, 0.9, fill=FAINT)
-            for n, (x, _y) in enumerate(p.holes[::2], 1):
+            for n, (x, _y) in enumerate(B.switch_pins(side)[:len(B.SWITCH_WAYS)], 1):
                 box(x - 0.6, x + 0.6, cy - 1.9, cy + 0.5, fill=PAGE, outline=INK, width=int(0.08 * k))
-                text(str(n), x, cy - 2.75, 1.1, fill=ink)
+                text(str(n), x, cy - 2.6, 1.1, fill=ink)
             text(p.ref, cx, cy + 1.75, 1.5, fill=ink, bold=True)
             text("1", x0 - 1.4, cy, 1.6, bold=True, halo=BOARD)
-        elif p.fit == "row":
+            continue
+        (ax, ay), (bx, by) = p.holes[0], p.holes[-1]
+        cx, cy = (ax + bx) / 2, (ay + by) / 2
+        if p.fit == "row":
             half = B.PITCH / 2
             box(min(ax, bx) - half, max(ax, bx) + half, min(ay, by) - half, max(ay, by) + half,
                 fill=colour, outline=INK, width=int(0.12 * k))

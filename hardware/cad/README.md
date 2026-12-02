@@ -139,9 +139,9 @@ sits over one of the printed posts, and the pictures and the wire table in
 follows it too: `pcb.py` puts a pad at every used hole and routes a track
 for every wire, so a change here changes both. The battery's way on that
 board, with its terminal block and fuse holder, is `power_links()` with
-the `TERMINAL_` and `FUSE_` values above it. Its six surface-mount parts
-are placed by `SMD`, with their pads in `FOOTPRINT`, and the switches
-under the drivers by the `SWITCH_` values. `FAB_PCB_L`, `FAB_PCB_W`
+the `TERMINAL_` and `FUSE_` values above it. Its six small surface-mount
+parts are placed by `SMD`, with their pads in `FOOTPRINT`, and the two
+surface-mount switches under the drivers by the `SWITCH_` values. `FAB_PCB_L`, `FAB_PCB_W`
 and `FAB_PCB_CORNER_R` set that board's outline; track widths, clearances
 and pad sizes are at the top of `pcb.py`.
 
