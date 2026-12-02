@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-add_library(balance_core STATIC src/balance_core.cpp)
+add_library(balance_core STATIC src/balance_core.cpp src/status_light.cpp)
 target_include_directories(balance_core PUBLIC src)
 target_compile_options(balance_core PRIVATE -Wall -Wextra)
 

@@ -130,6 +130,9 @@ def main():
         import illustrations
         print("\nRendering")
         illustrations.render_all(items, img_dir)
+        import diagrams
+        print("\nDrawing the wiring and board pictures")
+        diagrams.render_all(img_dir)
 
     print(f"\nDone in {time.time() - t0:.0f} s")
     if failures:

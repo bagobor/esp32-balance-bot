@@ -61,6 +61,14 @@ target), speed (actual and asked for), and how much of the motors' torque
 is in use. When the effort plot hits the red band the motors are skipping
 steps, which on the real robot is the click-and-fall failure.
 
+**Status lights** shows the robot's LED strip, both on the robot in the 3D
+view and as a row of five in the panel, with a line saying what they mean
+right now. They are computed by the same code the firmware runs
+([what the lights say](firmware.md#what-the-lights-say)). The robot in the
+simulator has no real battery or sensor to fail, so "Show the lights for"
+lets you see what starting up, a missing motion sensor, a low and an empty
+battery look like.
+
 **Controller** holds the same parameters as the remote's Tuning screen.
 **Copy changes for the real robot** lists what you changed as `set` lines
 for the serial console. **Robot** changes the thing being balanced: masses,
@@ -70,6 +78,7 @@ motor strength, sensor noise.
 
 ```
  core/src/balance_core.cpp   the controller, exactly as flashed
+ core/src/status_light.cpp   the status lights, exactly as flashed
  core/sim/plant.cpp          the robot: a rigid body on two wheels
  core/wasm/api.cpp           a thin C interface over both
         │ Emscripten

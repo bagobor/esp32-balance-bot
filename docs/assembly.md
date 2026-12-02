@@ -48,9 +48,10 @@ Both lower shelves go in with their flanges pointing **up**, like trays.
 - The **electronics shelf** (the one with four slotted posts and a notch
   in its front and back wall) goes on the lowest row of holes, just above
   the motors. Lead the motor cables up through the notches.
-- The **battery shelf** (four long strap slots and a window at one end)
-  goes on the middle row. Put the window on the side where your battery
-  lead will come down.
+- The **battery shelf** (four long strap slots, and a window and a small
+  slot at one end) goes on the middle row, with the window at the robot's
+  left and the small slot in the front left corner. The battery lead comes
+  down through the window, the LED strip's wires through the slot.
 
 Each shelf takes four M3 × 10 screws from the outside of the plates into
 the nuts in its flanges. Leave them slightly loose until both plates and
@@ -73,49 +74,40 @@ arm of the hex key, but slow going.
 ## 3. Electronics
 
 Solder the perfboard first, on the bench, following
-[wiring.md](wiring.md). A layout that fits the 50 × 70 mm board:
+[wiring.md](wiring.md#the-board). It shows where every part and every wire
+goes:
 
-```
-        ┌──────────────────────────────────────────┐
-        │ o                                      o │   o = mounting hole
-        │  ┌────────────────────────────────────┐  │
- USB ◄──┤  │        ESP32-S3-DevKitC-1          │  │
-        │  └────────────────────────────────────┘  │
-        │  ┌────────┐ ┌────────┐ ┌───────┐         │
-        │  │ driver │ │ driver │ │  IMU  │►front   │
-        │  │  left  │ │ right  │ │ X ──► │         │
-        │  └────────┘ └────────┘ └───────┘         │
-        │ o                                      o │
-        └──────────────────────────────────────────┘
-```
+![Where every part goes on the perfboard](img/board_layout.png)
 
-- Use female pin headers for the ESP32, the drivers and the IMU.
-- Keep the USB socket at a short edge of the board, pointing at a side
-  plate, so a cable reaches it through the lower window. Hold the socketed
-  ESP32 in the frame before soldering to check that your cable's plug
-  clears the window; if it does not, flash the ESP32 out of its socket.
+- The side of the board with the two drivers is the robot's **front**; the
+  ESP32 board's USB sockets point to the robot's **left**. The frame is
+  symmetric, so decide now which long side is the front and keep to it.
+- The ESP32 board and the drivers plug into sockets. The 5 V converter and
+  the IMU lie flat on the perfboard under the ESP32 board. Set the
+  converter to 5.0 V before soldering it in.
 - Many perfboards have corner holes of about 2 mm. Drill them out to
   3.2 mm for the M3 screws.
 - Keep solder joints and wires 6 mm away from the corner holes. The board
   rests on the posts there.
-- The IMU lies flat. Decide now which way is the robot's front and point
-  the IMU's X arrow that way. The frame is symmetric, so either long side
-  will do.
-- The 5 V converter does not need to be on the board. Set it to 5.0 V,
-  wrap it in heat-shrink or tape and stick it under the battery shelf.
 - Fit the two 100 µF capacitors right at the drivers' VMOT pins and mind
   their polarity.
+- Leave the ESP32 board out of its sockets for now: it hangs over the two
+  rear board screws.
 
-Do the three checks at the end of [wiring.md](wiring.md) before the board
-goes into the frame.
+Do the checks at the end of [wiring.md](wiring.md#check-before-first-power)
+before the board goes into the frame.
 
 ![Perfboard on the posts of the electronics shelf](img/step3_electronics.png)
 
 Then mount the board. It stands on the four posts of the shelf: an
 M3 × 16 screw through each corner of the board, down through the slot in
 the post, and a nut below the shelf. The slots let the board shift a few
-millimetres to match its holes. Plug in the motors, left motor to the left
-driver.
+millimetres to match its holes. Then plug in the drivers and the ESP32
+board, and the motors, left motor to the left driver.
+
+The ESP32 board's USB socket labelled UART sits behind the lower window of
+the left side plate. Check that your cable's plug clears the window; if it
+does not, flash the ESP32 out of its sockets.
 
 ## 4. Battery and top shelf
 
@@ -124,14 +116,26 @@ driver.
 1. Snap the rocker switch into the rectangular cut-out of the top shelf
    from the smooth side, and fit the DC socket (if you use one) in the
    round hole with its nut.
-2. Wire the power path: battery connector + → fuse → switch → board
-   (driver VMOT and converter input). Battery − goes straight to the
-   board's ground. Solder and insulate every joint with heat-shrink. A
-   loose battery wire touching the frame's screws is the one dangerous
-   mistake in this build.
-3. Fit the top shelf with its flanges pointing **down**, so its surface is
-   flush with the top of the plates. Four M3 × 10 screws into its nuts.
-4. Lay the battery on the battery shelf, centred, and close the straps
+2. Fit the LED strip. Cut five LEDs off the strip at a cut mark and solder
+   three wires of about 180 mm to its input end
+   ([wiring.md](wiring.md#led-strip)). Lay it in the channel along the
+   front edge of the top shelf's smooth side, LEDs up, the end with the
+   wires at the slot, and press it down on its adhesive back. Feed the
+   wires through the slot. In the channel the LEDs lie half a millimetre
+   below the surface, so a fall or a hand does not rub on them.
+3. Wire the power path: battery connector + → fuse → switch → the
+   battery + pads on the board. Battery − goes straight to the battery −
+   pads. Solder and insulate every joint with heat-shrink. A loose battery
+   wire touching the frame's screws is the one dangerous mistake in this
+   build. If you fitted the DC socket, it gets its own battery-style plug
+   and is never joined to the battery wires
+   ([why](wiring.md#running-from-a-bench-supply)).
+4. Fit the top shelf with its flanges pointing **down**, so its surface is
+   flush with the top of the plates and the strip's slot is above the small
+   slot of the battery shelf. Four M3 × 10 screws into its nuts. Lead the
+   strip's wires down through the battery shelf's slot and plug them onto
+   the board's LED header: 5V, DIN, GND, with GND nearest the front.
+5. Lay the battery on the battery shelf, centred, and close the straps
    over it. Do not connect it yet.
 
 ## 5. Wheels
@@ -176,3 +180,4 @@ Finished size: 181 mm wide, 90 mm deep, 181 mm tall, about 1 kg.
 | Motors are 48 mm long | they fit as they are, with 4 mm between their backs |
 | Perfboard holes do not match | set `PCB_HOLE_DX` / `PCB_HOLE_DY` and reprint the electronics shelf |
 | Battery is taller than 26 mm | lower the battery shelf with `SHELF_BATT_Z` (the build checks the clearances) |
+| LED strip stands proud of its channel (coated strips are taller) | raise `STRIP_RECESS` and reprint the top shelf, or peel the coating off |

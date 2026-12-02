@@ -142,6 +142,11 @@ def shelf_electronics():
     return s
 
 
+def _strip_wire_slot(y):
+    """Slot for the LED strip's three wires, against the -X flange."""
+    return rounded_box(P.STRIP_SLOT_X, y, P.STRIP_SLOT_L, P.STRIP_SLOT_W, 0, P.FLANGE_H, 1.0)
+
+
 def shelf_battery():
     s = _shelf_base()
     for sx in (-1, 1):
@@ -152,12 +157,25 @@ def shelf_battery():
     xi = P.SHELF_L / 2 - P.FLANGE_T
     s = s.cut(rounded_box(-(xi - P.CABLE_CUT_D / 2), 0, P.CABLE_CUT_D, P.CABLE_CUT_L,
                           0, P.SHELF_T, P.CABLE_CUT_R))
-    return s
+    # the LED strip's wires pass straight down, beside the end of the battery
+    return s.cut(_strip_wire_slot(P.STRIP_Y))
 
 
 def shelf_top():
-    """Printed like the others; mounted upside down (rotated about X)."""
+    """Printed like the others; mounted upside down (rotated about X), so the
+    face on the bed is the robot's top and the part's Y is the robot's -Y.
+
+    The LED strip lies in a channel in that face, with the LEDs below the
+    surface.  The channel is deeper than the tray is thick, so a low rib on
+    the other side carries its floor.  The printer bridges the channel.
+    """
     s = _shelf_base()
+    hl, hd = P.SHELF_L / 2, P.SHELF_DEPTH / 2
+    y0, y1 = -P.STRIP_Y - P.STRIP_CHANNEL_W / 2, -P.STRIP_Y + P.STRIP_CHANNEL_W / 2
+    s = s.union(box(-(hl - P.FLANGE_T), hl - P.FLANGE_T, -(hd - P.SHELF_WALL_T), y1 + P.STRIP_RIB_MARGIN,
+                    0, P.STRIP_RECESS + P.STRIP_FLOOR))
+    s = s.cut(box(-hl, hl, y0, y1, 0, P.STRIP_RECESS))
+    s = s.cut(_strip_wire_slot(-P.STRIP_Y))
     s = s.cut(box(P.SWITCH_X - (P.SWITCH_CUT_L + C) / 2, P.SWITCH_X + (P.SWITCH_CUT_L + C) / 2,
                   -(P.SWITCH_CUT_W + C) / 2, (P.SWITCH_CUT_W + C) / 2, 0, P.SHELF_T))
     s = s.cut(cyl(P.JACK_HOLE_D + C, P.SHELF_T, (P.JACK_X, 0, 0), (0, 0, 1)))
@@ -236,7 +254,7 @@ PRINTED = {
     "side_plate": (side_plate, 2, "PLA/PETG", "flat side on the bed, ribs up, no supports"),
     "shelf_electronics": (shelf_electronics, 1, "PLA/PETG", "plate on the bed, walls up, no supports"),
     "shelf_battery": (shelf_battery, 1, "PLA/PETG", "plate on the bed, walls up, no supports"),
-    "shelf_top": (shelf_top, 1, "PLA/PETG", "plate on the bed, walls up, no supports"),
+    "shelf_top": (shelf_top, 1, "PLA/PETG", "plate on the bed, walls up, no supports: the strip channel is bridged"),
     "wheel": (wheel, 2, "PLA/PETG", "outboard face on the bed, hub boss up, no supports"),
     "tire": (tire, 2, "TPU 95A", "flat, no supports"),
 }

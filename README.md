@@ -16,7 +16,7 @@ The repository holds everything:
 | [Parts list](hardware/BOM.md) | what to buy and what to print |
 | [3D models](hardware/stl) | six printable parts, no supports, fit a 180 mm bed; [STEP](hardware/step) and the [CadQuery source](hardware/cad) included |
 | [Assembly guide](docs/assembly.md) | five illustrated steps |
-| [Wiring](docs/wiring.md) | pin table, driver settings, power |
+| [Wiring](docs/wiring.md) | power and signal diagrams, the board hole by hole, driver settings |
 | [Firmware](docs/firmware.md) | flashing, first start, safety behaviour |
 | [Remote control](remote/index.html) | a web page served by the robot itself; nothing to install on the phone |
 | [Simulator](docs/simulator.md) | the robot's real control code balancing a physics model in the browser |
@@ -36,6 +36,9 @@ The repository holds everything:
   on the robot.
 - Starts only when held upright, switches the motors off when it falls,
   stops driving when the remote goes quiet, and protects the battery.
+- Five status lights on top show what it is doing: each motor's direction
+  and speed, the remote, the state and the battery
+  ([what they say](docs/firmware.md#what-the-lights-say)).
 
 ## Try it before building
 

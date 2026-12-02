@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "plant.h"
+#include "status_light.h"
 
 using namespace balance;
 
@@ -267,6 +268,191 @@ static void test_stall_model() {
   CHECK(sim.controller.state() == State::Idle);
 }
 
+static bool same(const Rgb& a, const Rgb& b) { return a.r == b.r && a.g == b.g && a.b == b.b; }
+static bool dark(const Rgb& p) { return p.r == 0 && p.g == 0 && p.b == 0; }
+static int lightOf(const Rgb& p) { return p.r + p.g + p.b; }
+
+static bool violet(const Rgb& p) { return p.b > p.r && p.r > 0 && p.g == 0; }
+static bool cyan(const Rgb& p) { return p.r == 0 && p.g > p.b && p.b > 0; }
+static bool magenta(const Rgb& p) { return p.g == 0 && p.r > p.b && p.b > 0; }
+
+static void test_status_light() {
+  printf("status light\n");
+  // Five pixels: left motor, remote, state, battery, right motor.
+  const int n = 5;
+  Rgb px[n];
+
+  // Waiting, lying down: violet state, everything else dark.
+  StatusInput in;
+  in.pitch = 1.5707963f;
+  renderStatus(in, px, n);
+  CHECK(dark(px[0]) && dark(px[1]) && dark(px[3]) && dark(px[4]));
+  CHECK(violet(px[2]));
+  const int lying = lightOf(px[2]);
+  // Standing it up makes the state brighter.
+  in.pitch = 0.7853982f;
+  renderStatus(in, px, n);
+  CHECK(violet(px[2]) && lightOf(px[2]) > lying);
+  in.pitch = 0.0f;
+  renderStatus(in, px, n);
+  CHECK(px[2].b == 255 && violet(px[2]));
+
+  // Balancing: green, then yellow and red as the wheels run out of speed.
+  in.state = State::Balancing;
+  in.motors_on = true;
+  renderStatus(in, px, n);
+  CHECK(px[2].g > 0 && px[2].r == 0 && px[2].b == 0);
+  in.speed_share = 0.7f;
+  renderStatus(in, px, n);
+  CHECK(px[2].r > 100 && px[2].g > 100 && px[2].b == 0);
+  in.speed_share = 0.95f;
+  renderStatus(in, px, n);
+  CHECK(px[2].r > 200 && px[2].g < 30);
+  in.speed_share = 0.0f;
+
+  // The motors: faint white holding still, cyan forward, magenta backward,
+  // brighter with speed, red at the top; each wheel has its own pixel.
+  renderStatus(in, px, n);
+  CHECK(same(px[0], px[4]) && px[0].r == px[0].g && px[0].g == px[0].b && px[0].r > 0 && px[0].r < 64);
+  in.left = 0.2f;
+  in.right = -0.2f;
+  renderStatus(in, px, n);
+  CHECK(cyan(px[0]) && magenta(px[4]));
+  const int slow = lightOf(px[0]);
+  in.left = in.right = 0.6f;
+  renderStatus(in, px, n);
+  CHECK(cyan(px[0]) && same(px[0], px[4]) && lightOf(px[0]) > slow);
+  in.left = -0.9f;
+  renderStatus(in, px, n);
+  CHECK(px[0].r == 255 && px[0].g == 0 && px[0].b == 0 && cyan(px[4]));
+  in.motors_on = false;
+  renderStatus(in, px, n);
+  CHECK(dark(px[0]) && dark(px[4]));
+  in.left = in.right = 0.0f;
+
+  // Remote and battery have a pixel each.
+  in.remote = true;
+  in.battery_present = true;
+  renderStatus(in, px, n);
+  CHECK(px[1].b > 0 && px[1].r == 0 && px[1].b > px[1].g);
+  CHECK(px[3].g > 0 && px[3].r == 0);
+  const int listening = lightOf(px[1]);
+  in.driving = true;
+  renderStatus(in, px, n);
+  CHECK(px[1].b == 255 && lightOf(px[1]) > listening);
+  in.battery_low = true;
+  renderStatus(in, px, n);
+  CHECK(px[3].r > 0 && px[3].g > 0);
+  in.battery_empty = true;
+  in.armed = false;
+  in.state = State::Idle;
+  in.time = 0.1f;
+  renderStatus(in, px, n);
+  CHECK(px[3].r == 255 && px[3].g == 0);
+  CHECK(px[2].r > px[2].g && px[2].g > 0 && px[2].b == 0);  // orange: stopped
+  in.time = 0.3f;
+  renderStatus(in, px, n);
+  CHECK(dark(px[3]));
+
+  // No IMU: the state blinks red twice a second.
+  in = StatusInput();
+  in.imu_fault = true;
+  in.time = 0.1f;
+  renderStatus(in, px, n);
+  CHECK(px[2].r == 255 && px[2].g == 0 && px[2].b == 0);
+  in.time = 0.3f;
+  renderStatus(in, px, n);
+  CHECK(dark(px[2]));
+
+  // Starting up: every pixel the same dim white.
+  in = StatusInput();
+  in.starting = true;
+  in.remote = true;
+  in.motors_on = true;
+  in.left = 0.5f;
+  renderStatus(in, px, n);
+  for (int i = 0; i < n; ++i) CHECK(same(px[i], px[0]) && px[i].r == px[i].b && px[i].r > 0 && px[i].r < 128);
+
+  // A longer strip: the state's pixels are a meter that fills from the
+  // remote's end.
+  const int m = 8;
+  Rgb bar[m];
+  in = StatusInput();
+  in.pitch = 0.7853982f;
+  renderStatus(in, bar, m);
+  CHECK(dark(bar[0]) && dark(bar[1]) && dark(bar[m - 2]) && dark(bar[m - 1]));
+  for (int i = 2; i < m - 2; ++i) CHECK(violet(bar[i]));
+  CHECK(lightOf(bar[2]) > lightOf(bar[m - 3]) && lightOf(bar[3]) > lightOf(bar[4]));
+  in.state = State::Balancing;
+  in.motors_on = true;
+  in.pitch = 0.0f;
+  renderStatus(in, bar, m);
+  const int calm = lightOf(bar[2]);
+  in.speed_share = in.left = in.right = 0.5f;
+  renderStatus(in, bar, m);
+  CHECK(bar[2].g == 255 && bar[3].g == 255 && lightOf(bar[4]) == calm && lightOf(bar[5]) == calm);
+  CHECK(cyan(bar[0]) && cyan(bar[m - 1]));
+
+  // The brightness limit holds for every pattern, and zero means dark.
+  for (int pattern = 0; pattern < 128; ++pattern) {
+    StatusInput any;
+    any.starting = pattern & 1;
+    any.imu_fault = pattern & 2;
+    any.armed = !(pattern & 4);
+    any.state = pattern & 8 ? State::Balancing : State::Idle;
+    any.battery_empty = pattern & 16;
+    any.remote = any.battery_present = any.driving = pattern & 32;
+    any.motors_on = pattern & 64;
+    any.left = 0.5f;
+    any.right = -0.9f;
+    any.speed_share = 0.9f;
+    renderStatus(any, px, n, 40);
+    for (int i = 0; i < n; ++i) CHECK(px[i].r <= 40 && px[i].g <= 40 && px[i].b <= 40);
+    renderStatus(any, px, n, 0);
+    for (int i = 0; i < n; ++i) CHECK(dark(px[i]));
+  }
+
+  // One light (the dev board's LED): the state colour alone.
+  Rgb one[1];
+  in = StatusInput();
+  renderStatus(in, one, 1);
+  CHECK(violet(one[0]));
+  Rgb four[4];
+  renderStatus(in, four, 4);   // too short for the full layout: all the state
+  for (int i = 0; i < 4; ++i) CHECK(same(four[i], one[0]));
+  in.state = State::Balancing;
+  renderStatus(in, one, 1);
+  CHECK(one[0].g > 0 && one[0].r == 0 && one[0].b == 0);
+  in.armed = false;
+  renderStatus(in, one, 1);
+  CHECK(one[0].r > one[0].g && one[0].g > 0);
+  in.battery_empty = true;
+  in.time = 0.1f;
+  renderStatus(in, one, 1);
+  CHECK(one[0].r == 255 && one[0].g == 0);
+  renderStatus(in, one, 0);   // no pixels: nothing written, no crash
+
+  // The controller's part of the input.
+  Sim sim;
+  settle(sim);
+  StatusInput live = statusOf(sim.controller);
+  CHECK(live.state == State::Balancing && live.armed);
+  CHECK(live.speed_share < 0.1f && fabsf(live.pitch) < 0.05f);
+  CHECK(live.motors_on && !live.driving);
+  drive(sim, 1.0f, 0.0f, 2.0f);
+  live = statusOf(sim.controller);
+  CHECK(live.speed_share > 0.2f && live.speed_share <= 1.0f);
+  CHECK(live.driving && live.left > 0.2f && live.right > 0.2f);
+  drive(sim, 0.0f, 0.0f, 3.0f);
+  drive(sim, 0.0f, 1.0f, 1.0f);   // turning right on the spot: the left wheel leads
+  live = statusOf(sim.controller);
+  CHECK(live.left > 0.02f && live.right < -0.02f);
+  sim.controller.setArmed(false);
+  sim.advance(0.05f);
+  live = statusOf(sim.controller);
+  CHECK(!live.armed && !live.motors_on && live.left == 0.0f && live.right == 0.0f);
+}
+
 int main() {
   test_params();
   test_filter();
@@ -280,6 +466,7 @@ int main() {
   test_fall_and_disarm();
   test_robustness();
   test_stall_model();
+  test_status_light();
   printf("%d checks, %d failed\n", g_checks, g_failed);
   return g_failed;
 }

@@ -5,6 +5,7 @@ import math
 import numpy as np
 import trimesh
 
+import board
 import params as P
 
 INTERFERENCE_EPS = 0.05     # mm^3 - below this two solids merely touch
@@ -107,6 +108,8 @@ def clearances(items):
         ("battery to rocker switch terminals", _gap(items, name("battery"), name("switch"))),
         ("battery to DC jack", _gap(items, name("battery"), name("dc_jack"))),
         ("battery to top shelf", _gap(items, name("battery"), exact("shelf_top"))),
+        ("LED strip to the switch's bezel", _gap(items, name("led_strip"), name("switch"))),
+        ("LED strip to the DC jack's collar", _gap(items, name("led_strip"), name("dc_jack"))),
         ("battery to shelf flanges (each end)", (P.SHELF_L / 2 - P.FLANGE_T) - P.BATT_L / 2),
     ]
     return rows
@@ -134,6 +137,9 @@ def design_rules():
     clamp_reach = P.CLAMP_SEAT_R - P.CLAMP_SCREW_LENGTH       # tip radius with the head seated
     flat = P.SHAFT_ACROSS_FLAT - P.SHAFT_D / 2
     clamp_from_tip = P.SHAFT_TIP_X - (P.WHEEL_HUB_END_X + P.CLAMP_FROM_END)
+    strip_end = P.SHELF_L / 2 - (P.STRIP_X + P.STRIP_LEDS * P.STRIP_PITCH / 2)
+    strip_land = (P.SHELF_DEPTH / 2 - P.SHELF_WALL_T) - (P.STRIP_Y + P.STRIP_CHANNEL_W / 2)
+    strip_nut = (P.SHELF_HOLE_Z - P.NUT_POCKET_AF / 2) - (P.STRIP_RECESS + P.STRIP_FLOOR)
     return [
         ("side-plate shelf hole heights (z)", P.SHELF_HOLE_LEVELS, True),
         ("shelf flange hole heights (z): electronics / battery / top",
@@ -158,4 +164,13 @@ def design_rules():
          P.PLATE_Z_MIN - P.GROUND_Z >= 5),
         ("tyre stands proud of the rim lip", (P.TIRE_OD - P.RIM_SEAT_D) / 2 - P.LIP_H,
          (P.TIRE_OD - P.RIM_SEAT_D) / 2 - P.LIP_H >= 1),
+        ("LED strip: its LEDs stay this far below the shelf's top face", P.STRIP_RECESS - P.STRIP_H,
+         P.STRIP_RECESS - P.STRIP_H >= 0.3),
+        ("LED strip: channel left over beyond its far end", strip_end, strip_end >= 1),
+        ("LED strip: shelf left between its channel and the front wall", strip_land, strip_land >= 1),
+        ("LED strip: shelf left under its channel", P.STRIP_FLOOR, P.STRIP_FLOOR >= 1.2),
+        ("LED strip: the rib under its channel clears the shelf nuts by", strip_nut, strip_nut >= 0.2),
+        ("LED strip: wire slot is wide enough for the tape's three pads", P.STRIP_SLOT_W,
+         7 <= P.STRIP_SLOT_W <= P.STRIP_CHANNEL_W),
+        ("board layout: holes used on the perfboard (none twice, none over a post)", len(board.occupied()), True),
     ]

@@ -105,6 +105,8 @@ def build():
         origin=(P.SWITCH_X, 0, P.PLATE_Z_MAX))
     add("dc_jack", "panel DC jack", V.dc_jack(), "vitamin", 4, (0, 0, 172),
         origin=(P.JACK_X, 0, P.PLATE_Z_MAX))
+    add("led_strip", "LED strip", V.led_strip(), "vitamin", 4, (0, 0, 172),
+        origin=(P.STRIP_X, P.STRIP_Y, P.PLATE_Z_MAX - P.STRIP_RECESS))
     return items
 
 

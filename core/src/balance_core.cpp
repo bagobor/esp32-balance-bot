@@ -123,6 +123,7 @@ void Controller::reset() {
   throttle_ = 0.0f;
   steer_ = 0.0f;
   cmd_age_ = 1e9f;
+  output_ = Output();
   enterIdle();
 }
 
@@ -151,6 +152,11 @@ void Controller::command(float throttle, float steer) {
 }
 
 Output Controller::update(const ImuSample& imu, float dt) {
+  output_ = step(imu, dt);
+  return output_;
+}
+
+Output Controller::step(const ImuSample& imu, float dt) {
   Output out;
   if (!(dt > 0.0f)) return out;
 

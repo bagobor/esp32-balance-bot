@@ -18,6 +18,10 @@ mesh the data holds, each block padded to 4 bytes:
     triangles  uint16 a, b, c    (uint32 when "wide" is set)
     edges      uint16 a, b       the sharp edges, drawn as ink lines
 
+The LEDs of the status strip are not in the meshes: the simulator lights them
+itself.  The JSON's "leds" gives their size and their centres, first LED
+first, in metres.
+
 Coordinates are the simulator's: x forward, y up, z to the robot's right,
 origin at the middle of the axle (CAD: Y, Z, X).
 """
@@ -95,8 +99,14 @@ def write(items, path):
     tyre = next(item for item in items if item.name == "tire_R").shape.BoundingBox()
     centre = np.array([(tyre.xmin + tyre.xmax) / 2, 0, 0])
     groups = {}
+    leds = []
     for item in items:
         if item.name.startswith(OTHER_WHEEL):
+            continue
+        if item.family == "led":
+            box = item.shape.BoundingBox()
+            leds.append(([(box.ymin + box.ymax) / 2, (box.zmin + box.zmax) / 2, (box.xmin + box.xmax) / 2],
+                         [box.ylen, box.zlen, box.xlen]))
             continue
         wheel = item.name.startswith(WHEEL)
         groups.setdefault(("wheel" if wheel else "body", item.family), []).append(
@@ -116,6 +126,8 @@ def write(items, path):
         data += (_block(vertices, "<i2") + _block(normals, "i1") + _block(triangles, index) + _block(edges, index))
 
     head = json.dumps({"unit": UNIT, "wheelRadius": P.TIRE_OD / 2000, "trackWidth": 2 * centre[0] / 1000,
+                       "leds": {"size": [round(v / 1000, 5) for v in leds[0][1]] if leds else [0, 0, 0],
+                                "at": [[round(v / 1000, 5) for v in at] for at, _ in leds]},
                        "meshes": meshes}, separators=(",", ":")).encode()
     head += b" " * (-len(head) % 4)
     path.parent.mkdir(parents=True, exist_ok=True)

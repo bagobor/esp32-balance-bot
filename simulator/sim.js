@@ -210,6 +210,7 @@ const COLOR = {
   frame: rgb('#f3f5f7'), motor: rgb('#33415c'), board: rgb('#1f8a7d'), chip: rgb('#22304d'),
   driver: rgb('#d62828'), battery: rgb('#5a6878'), tyre: rgb('#22304d'), rim: rgb('#ffb703'),
   track: rgb('#8795a5'), push: rgb('#d62828'), steel: rgb('#b4bec9'), module: rgb('#33415c'),
+  smallBoard: rgb('#2a5fb0'), tape: rgb('#e9ebe6'), led: rgb('#cfd4d6'),
 };
 
 // The real parts, as hardware/cad/build.py writes them to robot.bin (the
@@ -219,8 +220,16 @@ const COLOR = {
 const FAMILY = {
   printed: COLOR.frame, tire: COLOR.tyre, motor: COLOR.motor, steel: COLOR.steel, pcb: COLOR.board,
   socket: COLOR.chip, module: COLOR.module, driver: COLOR.driver, battery: COLOR.battery,
-  strap: COLOR.push, black: COLOR.chip,
+  strap: COLOR.push, black: COLOR.chip, blue: COLOR.smallBoard, strip: COLOR.tape,
 };
+
+// How a status light's value (0..255 per colour, what the firmware would send
+// to the LED) looks on screen. An LED at a fifth of its power still looks
+// bright, so the values are lifted; null = the LED is off.
+function glow(r, g, b) {
+  if (!(r || g || b)) return null;
+  return [r, g, b].map((v) => Math.pow(v / 255, 0.45));
+}
 
 async function loadModel(renderer) {
   const response = await fetch('robot.bin');
@@ -231,6 +240,8 @@ async function loadModel(renderer) {
   const start = 8 + view.getUint32(4, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 8, start - 8)));
   const model = { wheelRadius: head.wheelRadius, trackWidth: head.trackWidth, body: [], wheel: [] };
+  // The status strip's LEDs: { size: [x, y, z], at: [[x, y, z], ...] }, first LED first.
+  model.leds = head.leds && head.leds.at.length ? head.leds : null;
   for (const mesh of head.meshes) {
     let at = start + mesh.at;
     const take = (Type, count) => {
@@ -286,6 +297,7 @@ class Scene {
     this.pushShown = 0;   // seconds left to show the push arrow
     this.pushSign = 1;
     this.model = null;    // the real parts, once loadModel() has them
+    this.lights = [];     // the status strip: one glow() colour per LED, null = off
   }
 
   clearTrack() { this.trackCount = 0; }
@@ -299,6 +311,14 @@ class Scene {
     const model = this.model;
     if (model) {
       for (const [shape, color] of model.body) r.solid(shape, body, color);
+      if (model.leds) {
+        model.leds.at.forEach((at, i) => {
+          // A lit LED is drawn a little larger than it is, the way its glow looks.
+          const on = this.lights[i], [sx, sy, sz] = model.leds.size, k = on ? 1.5 : 1;
+          r.solid('box', mat.chain(body, mat.translate(...at), mat.scale(sx * k, sy * (on ? 1.2 : 1), sz * k)),
+            on || COLOR.led, { lit: !on, shadow: false });
+        });
+      }
     } else {
       for (const [size, at, color] of BODY) {
         r.solid('box', mat.chain(body, mat.translate(...at), mat.scale(...size)), color);
@@ -464,6 +484,55 @@ async function main() {
     } else if (verb === 'cal') {
       say({ t: 'msg', text: 'The simulated gyro needs no calibration' });
     }
+  }
+
+  // --- status lights: the pixels the firmware would send to its LED strip,
+  // from the same code (core/src/status_light.cpp).
+  const lights = { count: 0, cells: [], shown: '', said: '' };
+  function showLights() {
+    const count = scene.model && scene.model.leds ? scene.model.leds.at.length : 5;
+    if (count !== lights.count) {
+      lights.count = count;
+      lights.shown = '';
+      $('lights').replaceChildren(...Array.from({ length: count }, () => document.createElement('i')));
+      lights.cells = [...$('lights').children];
+      // what each light is for, under it (a short strip is all state)
+      const jobs = count >= 5 ? ['Left motor', 'Remote', 'State', 'Battery', 'Right motor'] : ['State'];
+      $('lights-jobs').replaceChildren(...jobs.map((job) => {
+        const name = document.createElement('span');
+        name.textContent = job;
+        if (job === 'State') name.style.gridColumn = `span ${count >= 5 ? count - 4 : count}`;
+        return name;
+      }));
+    }
+    const preview = $('lights-show').value;
+    core.bb_status_set(remote.count ? 1 : 0, preview === 'low' ? 2 : preview === 'empty' ? 3 : 1,
+      preview === 'imu' ? 1 : 0, preview === 'starting' ? 1 : 0);
+    const bytes = new Uint8Array(core.memory.buffer, core.bb_status(count, (performance.now() / 1000) % 60), 3 * count);
+    scene.lights = lights.cells.map((_, i) => glow(bytes[3 * i], bytes[3 * i + 1], bytes[3 * i + 2]));
+    const key = bytes.join();
+    if (key !== lights.shown) {
+      lights.shown = key;
+      lights.cells.forEach((cell, i) => {
+        const on = scene.lights[i];
+        cell.style.background = cell.style.color = on ? `rgb(${on.map((v) => Math.round(v * 255)).join()})` : '';
+        cell.dataset.on = on ? 1 : 0;
+      });
+    }
+    const text = lightsText(preview);
+    if (text !== lights.said) { lights.said = text; $('lights-text').textContent = text; }
+  }
+  function lightsText(preview) {
+    let text;
+    if (preview === 'starting') return 'White: starting up and measuring the gyro. Keep the robot still.';
+    if (preview === 'imu') text = 'State blinks red: the motion sensor does not answer.';
+    else if (preview === 'empty') text = 'State is orange and the battery light blinks red: the battery is empty and the motors are off.';
+    else if (!st[S.armed]) text = 'State is orange: the motors are switched off.';
+    else if (st[S.state] === 1) text = 'State is green: balancing. It turns yellow, then red, as the wheels run out of speed. The end lights are the motors: cyan forward, magenta backward, brighter with speed, red at top speed.';
+    else text = 'State is violet: waiting to be stood up. It gets brighter as the robot comes upright.';
+    if (preview === 'low') text += ' The battery light is amber: getting low.';
+    if (remote.count) text += ' Blue: a remote is connected, bright while it steers.';
+    return text;
   }
 
   const actions = {
@@ -653,6 +722,7 @@ async function main() {
     lastPaint = performance.now();
     if (timeScale > 0 && dt > 0) st = advance(dt * timeScale);
     report();
+    showLights();
     scene.draw(st, {
       wheelRadius: robotParam('wheel_radius').get(), trackWidth: robotParam('track_width').get(),
       pushHeight: robotParam('push_height').get(),
@@ -672,7 +742,7 @@ async function main() {
   requestAnimationFrame(frame);
 
   // For tests and for poking at it from the browser console.
-  window.__sim = { core, advance, state: () => read(), actions, scene, S };
+  window.__sim = { core, advance, state: () => read(), actions, scene, S, lights };
 }
 
 main().catch((error) => {

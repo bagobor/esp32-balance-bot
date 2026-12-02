@@ -38,11 +38,13 @@ BOT_PARAMS="MOTOR_LENGTH=48 PRINT_HOLE_COMP=0.2" \
 | --- | --- |
 | `params.py` | every dimension, in mm, with a comment; derived values at the bottom |
 | `parts.py` | the printed parts, each in its print orientation, and the `PRINTED` list |
-| `vitamins.py` | bought parts as simple solids: motor, screws, nuts, perfboard, battery, switch, jack |
+| `vitamins.py` | bought parts as simple solids: motor, screws, nuts, perfboard, battery, switch, jack, LED strip |
+| `board.py` | the perfboard's layout: which hole every part and every wire uses |
 | `assembly.py` | places every part in robot coordinates; assigns assembly steps and exploded-view offsets |
 | `checks.py` | STL checks, interference between all solids, clearances, fastener length rules |
 | `render.py` | off-screen VTK renderer (no window is opened) with Pillow labels |
-| `illustrations.py` | the eight pictures in `docs/img/` |
+| `illustrations.py` | the eight pictures of the parts and assembly steps in `docs/img/` |
+| `diagrams.py` | the five wiring, board and status-light pictures in `docs/img/` (`--list` prints the board's wire table) |
 | `stiffness.py` | estimate of how stiff the frame is against a sideways push, from the real cross-sections |
 | `simmesh.py` | the assembly as one mesh file for the simulator; the file's layout is described at its top |
 | `build.py` | the entry point |
@@ -97,6 +99,21 @@ the diameter of every printed screw hole, to the nut pockets, to the wheel's
 shaft bore and to the switch and jack cut-outs. For one kind of hole only, change `M3_CLEAR_D` (plates and flanges),
 `M3_CLOSE_D` (wheel clamp), `NUT_POCKET_AF` (nut pockets) or
 `BORE_D` and `BORE_FLAT` (wheel bore).
+
+**LED strip.** The strip lies in a channel in the top shelf, `STRIP_RECESS`
+deep and `STRIP_CHANNEL_W` wide, with its LEDs below the surface so that
+nothing rubs on them when the robot falls or is carried. A coated strip is
+taller than the bare one assumed in `STRIP_H`: raise `STRIP_RECESS` with it
+(the build checks what is left under the channel). `STRIP_Y` moves the
+channel, `STRIP_SLOT_L` and `STRIP_SLOT_W` size the slot its wires drop
+through in the top shelf and the battery shelf. `STRIP_LEDS` and
+`STRIP_PITCH` describe the strip that is drawn. The channel faces the bed
+when the shelf is printed and is bridged.
+
+**Board layout.** `board.py` places every part on the perfboard by hole and
+lists every wire. The build fails if two parts want the same hole or a part
+sits over one of the printed posts, and the pictures and the wire table in
+`docs/wiring.md` are drawn from it.
 
 **Other board or battery.** `PCB_HOLE_DX` and `PCB_HOLE_DY` set the hole pattern
 in the electronics shelf, `PCB_POST_H` how high its posts hold the board above

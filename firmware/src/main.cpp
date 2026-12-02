@@ -11,6 +11,7 @@
 #include "balance_core.h"
 #include "config.h"
 #include "imu.h"
+#include "leds.h"
 #include "net.h"
 #include "steppers.h"
 #include "storage.h"
@@ -34,28 +35,20 @@ float g_loop_hz = CONTROL_HZ;
 
 const float kRadToDeg = 180.0f / PI;
 
-// ------------------------------------------------------------- status LED
+// ---------------------------------------------------------- status lights
 
-void showStatus() {
-#if STATUS_LED_PIN >= 0
-  static uint32_t shown = 0xFFFFFFFF;
-  uint8_t r = 0, g = 0, b = 0;
-  if (g_faults & (kFaultImu | kFaultBatteryLow)) {
-    r = (millis() / 250) % 2 ? 40 : 0;  // blinking red
-  } else if (g_controller.state() == balance::State::Balancing) {
-    g = 25;
-  } else if (!g_controller.armed()) {
-    r = 25;
-    g = 12;  // orange: stopped from the remote
-  } else {
-    b = 25;  // waiting to be stood up
-  }
-  const uint32_t colour = (static_cast<uint32_t>(r) << 16) | (g << 8) | b;
-  if (colour != shown) {
-    shown = colour;
-    neopixelWrite(STATUS_LED_PIN, r, g, b);
-  }
-#endif
+// `starting`: the robot is busy measuring the gyro offset and must be left
+// still (nothing else is known yet when this runs from setup()).
+void showStatus(bool starting = false) {
+  balance::StatusInput in = balance::statusOf(g_controller);
+  in.starting = starting;
+  in.imu_fault = g_faults & kFaultImu;
+  in.battery_present = g_battery > 0.0f;
+  in.battery_low = g_faults & kFaultBatteryWarn;
+  in.battery_empty = g_faults & kFaultBatteryLow;
+  in.remote = !starting && net::clientCount() > 0;
+  in.time = (millis() % 60000u) * 0.001f;
+  leds::show(in);
 }
 
 // ----------------------------------------------------------------- remote
@@ -109,6 +102,7 @@ bool calibrateGyro() {
     return false;
   }
   motorsOff();
+  showStatus(true);
   const bool ok = g_imu.calibrateGyro();
   sendMessage(ok ? "Gyro calibrated" : "Gyro calibration failed: keep the robot still");
   return ok;
@@ -247,8 +241,8 @@ void pollConsole() {
 void readBattery() {
 #if PIN_BATTERY >= 0
   const float volts = analogReadMilliVolts(PIN_BATTERY) * 0.001f * BATTERY_DIVIDER;
-  if (volts < 3.0f) {
-    // Nothing connected to the divider (e.g. running from USB on the bench).
+  if (volts < BATTERY_CELLS * BATTERY_PRESENT_PER_CELL) {
+    // No battery on the divider (e.g. running from USB on the bench).
     g_battery = 0.0f;
     g_faults &= ~(kFaultBatteryWarn | kFaultBatteryLow);
     g_battery_low_since = 0;
@@ -308,6 +302,8 @@ void controlStep(float dt) {
 void setup() {
   Serial.begin(115200);
   steppers::begin();
+  leds::begin();
+  showStatus(true);
   delay(300);
   Serial.println();
   Serial.println("Balance bot starting");
@@ -365,8 +361,8 @@ void loop() {
     if (tick_count % (CONTROL_HZ / TELEMETRY_HZ) == 0) {
       readBattery();
       sendTelemetry();
-      showStatus();
     }
+    if (tick_count % (CONTROL_HZ / STATUS_HZ) == 0) showStatus();
     if (tick_count % CONTROL_HZ == 0) net::tick();
     return;
   }

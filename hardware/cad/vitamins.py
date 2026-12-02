@@ -8,6 +8,7 @@ import math
 
 import cadquery as cq
 
+import board as B
 import params as P
 from parts import box, cyl
 
@@ -50,27 +51,68 @@ def nut():
 
 
 def perfboard():
-    """50 x 70 perfboard with a devkit and two stepper drivers.
+    """50 x 70 perfboard with everything on it, laid out as board.py says.
     Origin = centre of the underside, robot axes."""
     hx, hy = P.PCB_HOLE_DX / 2, P.PCB_HOLE_DY / 2
     t = P.PCB_T
+    socket, plug = 8.5, 2.5                 # pin socket, and the plastic of the pins that go into it
+    up = t + socket + plug                  # underside of a plugged-in module
     board = box(-P.PCB_L / 2, P.PCB_L / 2, -P.PCB_W / 2, P.PCB_W / 2, 0, t)
     for sx in (-1, 1):
         for sy in (-1, 1):
             board = board.cut(cyl(3.2, t, (sx * hx, sy * hy, 0), (0, 0, 1)))
     out = [(board.val(), "pcb")]
-    # ESP32-S3 devkit on pin sockets (about 63 x 25.4)
-    yc = -6.5
-    out.append((box(-29, 29, yc - 12.7, yc + 12.7, t, t + 8.5).val(), "socket"))
-    out.append((box(-31.5, 31.5, yc - 12.7, yc + 12.7, t + 8.5, t + 10.1).val(), "module"))
-    out.append((box(-30.5, -12.5, yc - 7.8, yc + 7.8, t + 10.1, t + 13.3).val(), "steel"))
-    out.append((box(27.5, 32.5, yc - 4.5, yc + 4.5, t + 10.1, t + 13.3).val(), "steel"))   # USB
-    # two stepper drivers (about 20.3 x 15.3) with heat sinks
-    for sx in (-1, 1):
-        xc, yd = sx * 12.0, 16.0
-        out.append((box(xc - 10.15, xc + 10.15, yd - 7.65, yd + 7.65, t, t + 8.5).val(), "socket"))
-        out.append((box(xc - 10.15, xc + 10.15, yd - 7.65, yd + 7.65, t + 8.5, t + 10.1).val(), "driver"))
-        out.append((box(xc - 4.5, xc + 4.5, yd - 4.5, yd + 4.5, t + 10.1, t + 16.1).val(), "steel"))
+
+    def strip(col0, col1, row0, row1, z0, z1, family="socket"):
+        """A row of pin sockets / headers over these holes."""
+        h = B.PITCH / 2
+        out.append((box(B.x(col0) - h, B.x(col1) + h, B.y(row0) - h, B.y(row1) + h, z0, z1).val(), family))
+
+    # ESP32-S3 devkit
+    for row in (B.ESP_J1_ROW, B.ESP_J3_ROW):
+        strip(*B.ESP_COLS, row, row, t, up)
+    x0, x1, y0, y1 = B.esp_body()
+    yc = (y0 + y1) / 2
+    out.append((box(x0, x1, y0, y1, up, up + 1.6).val(), "module"))
+    out.append((box(x1 - 25.5, x1, yc - 9, yc + 9, up + 1.6, up + 4.8).val(), "steel"))     # radio module
+    for sy in (-1, 1):                                                                       # USB sockets
+        yu = yc + sy * B.ESP_USB_OFFSET
+        out.append((box(x0 - 1.0, x0 + 4.6, yu - 3.75, yu + 3.75, up + 1.6, up + 4.3).val(), "steel"))
+    # stepper drivers with heat sinks
+    for side in B.DRIVER_COL:
+        c = B.DRIVER_COL[side]
+        for row in (B.DRIVER_SIGNAL_ROW, B.DRIVER_POWER_ROW):
+            strip(c, c + 7, row, row, t, up)
+        x0, x1, y0, y1 = B.driver_body(side)
+        out.append((box(x0, x1, y0, y1, up, up + 1.6).val(), "driver"))
+        xc, yc = (x0 + x1) / 2, (y0 + y1) / 2
+        out.append((box(xc - 4.5, xc + 4.5, yc - 4.5, yc + 4.5, up + 1.6, up + 7.6).val(), "steel"))
+        cols = B.motor_cols(side)
+        strip(cols[0], cols[-1], B.MOTOR_ROW, B.MOTOR_ROW, t, t + 8.5)     # motor header
+    # IMU on its pin header, 5 V converter, LED strip header
+    strip(B.IMU_COL, B.IMU_COL + 7, B.IMU_ROW, B.IMU_ROW, t, t + plug)
+    x0, x1, y0, y1 = B.imu_body()
+    out.append((box(x0, x1, y0, y1, t + plug, t + plug + 1.6).val(), "blue"))
+    x0, x1, y0, y1 = B.CONVERTER
+    out.append((box(x0, x1, y0, y1, t + 0.5, t + 2.1).val(), "blue"))
+    out.append((box(x0 + 7, x0 + 14, y0 + 5, y0 + 12, t + 2.1, t + 5.5).val(), "black"))    # its coil
+    strip(B.STRIP_COL, B.STRIP_COL, B.STRIP_ROWS[0], B.STRIP_ROWS[-1], t, t + 8.5)
+    # the two capacitors
+    for ref, _value, _use, a, b, fit in B.SMALL:
+        if fit == "can":
+            at = ((B.x(a[0]) + B.x(b[0])) / 2, (B.y(a[1]) + B.y(b[1])) / 2, t)
+            out.append((cyl(B.CAN_D, B.CAN_H, at, (0, 0, 1)).val(), "black"))
+    return out
+
+
+def led_strip():
+    """Addressable LED strip.  Origin = middle of the sticky side, strip along
+    X with its first LED (the input end) at -X, LEDs facing +Z."""
+    half = P.STRIP_LEDS * P.STRIP_PITCH / 2
+    out = [(box(-half, half, -P.STRIP_W / 2, P.STRIP_W / 2, 0, 0.3).val(), "strip")]
+    for i in range(P.STRIP_LEDS):
+        xc = -half + (i + 0.5) * P.STRIP_PITCH
+        out.append((box(xc - 2.5, xc + 2.5, -2.5, 2.5, 0.3, P.STRIP_H).val(), "led"))
     return out
 
 

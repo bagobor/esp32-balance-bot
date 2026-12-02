@@ -1,8 +1,10 @@
 // C interface to the simulator for the browser (see simulator/).
 // Built by core/wasm/build.sh into simulator/balance_core.wasm.
 #include <stddef.h>
+#include <stdint.h>
 
 #include "plant.h"
+#include "status_light.h"
 
 #define EXPORT extern "C" __attribute__((used, visibility("default")))
 
@@ -16,6 +18,10 @@ Sim& sim() {
 }
 
 float g_state[24];
+
+const int kMaxPixels = 64;
+uint8_t g_pixels[kMaxPixels * 3];
+StatusInput g_status;   // the parts the controller does not know about
 
 }  // namespace
 
@@ -102,4 +108,41 @@ EXPORT const float* bb_state() {
   o[20] = c.yawRateTarget();
   s.plant.state.torque_fraction = 0.0f;  // peak-hold, cleared on read
   return o;
+}
+
+// The status lights. The simulator has no battery, IMU fault or boot, so the
+// page says which of those to show; the rest comes from the controller.
+EXPORT void bb_status_set(int remote, int battery, int imu_fault, int starting) {
+  g_status.remote = remote != 0;
+  g_status.battery_present = battery > 0;   // 0 none, 1 fine, 2 low, 3 empty
+  g_status.battery_low = battery >= 2;
+  g_status.battery_empty = battery >= 3;
+  g_status.imu_fault = imu_fault != 0;
+  g_status.starting = starting != 0;
+}
+
+// `count` pixels as r, g, b bytes at full brightness; `clock` (seconds) drives
+// the blinking, so it keeps going while the simulation is paused.
+EXPORT const uint8_t* bb_status(int count, float clock) {
+  if (count > kMaxPixels) count = kMaxPixels;
+  StatusInput in = statusOf(sim().controller);
+  in.remote = g_status.remote;
+  in.battery_present = g_status.battery_present;
+  in.battery_low = g_status.battery_low;
+  in.battery_empty = g_status.battery_empty;
+  in.imu_fault = g_status.imu_fault;
+  in.starting = g_status.starting;
+  if (in.imu_fault || in.battery_empty) {   // a real robot has its motors off then
+    in.motors_on = false;
+    in.left = in.right = in.speed_share = 0.0f;
+  }
+  in.time = clock;
+  Rgb pixels[kMaxPixels];
+  renderStatus(in, pixels, count);
+  for (int i = 0; i < count; ++i) {
+    g_pixels[3 * i] = pixels[i].r;
+    g_pixels[3 * i + 1] = pixels[i].g;
+    g_pixels[3 * i + 2] = pixels[i].b;
+  }
+  return g_pixels;
 }

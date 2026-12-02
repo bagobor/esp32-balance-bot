@@ -145,12 +145,16 @@ class Controller {
   float yawRateTarget() const { return yaw_target_; }    // rad/s
   float wheelSpeed() const { return wheel_speed_; }      // rad/s, common part
   bool commandFresh() const { return cmd_age_ <= params.cmd_timeout; }
+  bool driving() const { return throttle_ != 0.0f || steer_ != 0.0f; }  // the remote asks for movement
+  const Output& output() const { return output_; }       // what the last update() returned
   const AttitudeFilter& filter() const { return filter_; }
 
  private:
   void enterIdle();
+  Output step(const ImuSample& imu, float dt);
 
   AttitudeFilter filter_;
+  Output output_;
   State state_ = State::Idle;
   bool armed_ = true;
   float throttle_ = 0.0f;

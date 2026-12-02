@@ -94,6 +94,17 @@
   .segmented button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
   .field-label { display: block; font-weight: 600; margin-top: 14px; }
 
+  /* the status strip, as it looks from behind the robot */
+  #lights { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; padding: 10px 12px; background: var(--ink); border-radius: 4px; }
+  #lights i { aspect-ratio: 1; max-height: 34px; justify-self: center; width: 100%; max-width: 34px; border-radius: 5px; background: #2b3a5c; }
+  #lights i[data-on="1"] { box-shadow: 0 0 10px 1px currentColor; }
+  #lights-jobs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; padding: 0 12px; color: var(--slate); font-size: 12px; line-height: 1.2; text-align: center; margin-top: 4px; }
+  #lights-text { margin-top: 8px; min-height: 4.3em; max-width: 46ch; }
+  select {
+    font: 600 15px var(--display); color: inherit; width: 100%; margin-top: 4px; padding: 7px 8px;
+    border: 1.5px solid var(--ink); border-radius: 4px; background: var(--sheet);
+  }
+
   .plot { margin-top: 12px; }
   .plot .head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
   .plot .head b { font-weight: 600; }
@@ -173,6 +184,19 @@
       <button data-scale="0.25">1/4</button>
       <button data-scale="1" aria-pressed="true">Real time</button>
     </div>
+
+    <h2>Status lights</h2>
+    <div id="lights" role="img" aria-label="The LED strip on top of the robot, seen from behind"></div>
+    <div id="lights-jobs"></div>
+    <p id="lights-text" role="status"></p>
+    <label class="field-label" for="lights-show">Show the lights for</label>
+    <select id="lights-show">
+      <option value="">what the robot is doing now</option>
+      <option value="starting">starting up</option>
+      <option value="imu">a motion sensor that does not answer</option>
+      <option value="low">a battery getting low</option>
+      <option value="empty">an empty battery</option>
+    </select>
 
     <h2>What it is doing</h2>
     <div class="plot">

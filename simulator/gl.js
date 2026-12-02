@@ -202,8 +202,9 @@ export class Renderer {
   }
 
   // Queue a solid for this frame. `shape` is 'box', 'cylinder' or one added with shape().
-  solid(shape, model, color, { edges = true, shadow = true } = {}) {
-    this.items.push({ mesh: this.meshes[shape], model, color, edges, shadow });
+  // `lit: false` draws it in its plain colour whichever way it faces: a lamp.
+  solid(shape, model, color, { edges = true, shadow = true, lit = true } = {}) {
+    this.items.push({ mesh: this.meshes[shape], model, color, edges, shadow, lit });
   }
 
   // Queue a line strip lying on the floor: points = [x, z, x, z, ...].
@@ -316,7 +317,7 @@ export class Renderer {
     for (const item of this.items) {
       withNormals(item.mesh.tris);
       gl.uniformMatrix4fv(u.uModel, false, item.model);
-      paint(item.color, true);
+      paint(item.color, item.lit);
       gl.drawArrays(gl.TRIANGLES, 0, item.mesh.triCount);
     }
     gl.disable(gl.POLYGON_OFFSET_FILL);

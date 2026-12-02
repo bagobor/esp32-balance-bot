@@ -111,6 +111,21 @@ SWITCH_DEPTH = 22.0        # switch body + terminals below the panel face
 JACK_HOLE_D = 12.2         # panel DC jack / voltmeter hole
 JACK_X = 24.0              # hole centre (robot X)
 JACK_DEPTH = 22.0          # jack body + lugs below the panel face
+# LED strip (bought: WS2812B type, 60 LEDs per metre).  It lies in a channel in
+# the top face of the top shelf, below the surface; its three wires drop
+# through a slot at its input end, in the top shelf and in the battery shelf.
+STRIP_LEDS = 5             # as STRIP_LEDS in firmware/src/config.h
+STRIP_PITCH = 1000.0 / 60  # from one LED to the next
+STRIP_W = 10.0             # tape width
+STRIP_H = 1.9              # tape with its LEDs (a bare strip; coated ones are taller)
+STRIP_Y = 22.0             # tape centre line (robot Y): along the front edge
+STRIP_CHANNEL_W = 10.8     # channel width
+STRIP_RECESS = 2.4         # channel depth
+STRIP_FLOOR = 1.4          # shelf left under the channel; a rib on the underside carries it
+STRIP_RIB_MARGIN = 2.0     # that rib reaches this far past the channel towards the switch
+STRIP_SLOT_L = 4.0         # wire slot (X)
+STRIP_SLOT_W = 8.0         # wire slot (Y)
+STRIP_SLOT_GAP = 0.6       # shelf left between the slot and the flange
 
 # ---------------------------------------------------------------------------
 # Wheel + tyre
@@ -178,6 +193,8 @@ WHEEL_HUB_END_X = PLATE_OUTER_X + WHEEL_STANDOFF  # 59.5 inboard end of hub
 WHEEL_OUTER_X = WHEEL_HUB_END_X + HUB_L         # 90.5 outboard wheel face
 SHAFT_TIP_X = PLATE_INNER_X + SHAFT_LENGTH      # 74
 SHAFT_ENGAGEMENT = SHAFT_TIP_X - WHEEL_HUB_END_X  # 14.5 shaft inside the hub
+STRIP_SLOT_X = -(SHELF_L / 2 - FLANGE_T - STRIP_SLOT_GAP - STRIP_SLOT_L / 2)  # -42.2 slot centre
+STRIP_X = STRIP_SLOT_X + STRIP_SLOT_L / 2 + STRIP_LEDS * STRIP_PITCH / 2   # 1.5 tape centre: it starts at the slot
 PCB_Z = SHELF_ELEC_Z + SHELF_T + PCB_POST_H      # 39 underside of the perfboard
 BATT_Z = SHELF_BATT_Z + SHELF_T                 # 76 underside of the battery
 GROUND_Z = -TIRE_OD / 2                         # -45

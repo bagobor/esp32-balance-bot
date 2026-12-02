@@ -36,7 +36,9 @@ All of them are in `src/config.h`:
 | `IMU_AXIS_FORWARD`, `IMU_AXIS_UP` | the IMU is not lying flat with X pointing forward |
 | `BATTERY_CELLS`, `BATTERY_DIVIDER` | you use another battery or other divider resistors |
 | `WIFI_AP_NAME` | the network name; each robot adds four characters of its own |
-| `STATUS_LED_PIN` | 48 on DevKitC-1 v1.0, 38 on v1.1, −1 for no LED |
+| `STATUS_LED_PIN` | the board's own LED: 48 on DevKitC-1 v1.0, 38 on v1.1, −1 for none |
+| `STRIP_PIN`, `STRIP_LEDS` | the LED strip's data pin (−1 for no strip) and how many LEDs it has |
+| `STRIP_BRIGHTNESS`, `STRIP_ORDER_GRB` | the strip is too bright or too dim; red and green are swapped |
 
 Gains and speed limits are not compiled in. They are changed while the
 robot runs and stored in flash (see [tuning.md](tuning.md)).
@@ -64,14 +66,41 @@ Do this with the robot lying on its back and the wheels free.
 5. **Balance.** Put the robot on the floor, hold it upright and still for
    half a second. The wheels take over; let go.
 
-## What the status LED says
+## What the lights say
 
-| Colour | Meaning |
+![What each light of the strip shows](img/status_lights.png)
+
+The strip in the top shelf has five lights, each with one job. Seen from
+behind the robot, from left to right:
+
+| Light | Shows |
 |---|---|
-| Blue | waiting to be stood upright |
+| Left motor | off: not powered. Faint white: powered, holding still. Cyan: turning forward. Magenta: turning backward. Brighter means faster; red means it is at the top of its speed. |
+| Remote | off: nobody connected. Faint blue: a remote is connected. Bright blue: it is steering the robot. |
+| State | see below |
+| Battery | off: no reading (running from USB). Green: fine. Amber: getting low. Blinking red: empty, the motors are off. |
+| Right motor | as the left one |
+
+| State light | Meaning |
+|---|---|
+| Dim white, all five | starting up: keep the robot still |
+| Blinking red | no IMU found |
+| Orange | motors switched off: stopped from the remote (press Start), or the battery is empty |
+| Violet | waiting to be stood upright |
 | Green | balancing |
-| Orange | stopped from the remote (press Start) |
-| Blinking red | no IMU, or battery empty |
+| Yellow | balancing, using over 60 % of the wheels' top speed |
+| Red | over 85 %: about to run out of speed and fall |
+
+Two motor lights of different colours mean the robot is turning on the
+spot; both red in a hard push is the robot at its limit.
+
+A longer strip gives the state more lights, which fill up like a meter:
+how upright the robot is while it waits, how much of its top speed it uses
+while it balances. With fewer than five lights they all show the state.
+That is also what the single LED on the ESP32 board does; having no battery
+light of its own, it blinks red for an empty battery as well.
+
+The strip is wired as described in [wiring.md](wiring.md#led-strip).
 
 ## Safety behaviour
 
@@ -137,12 +166,13 @@ internet.
 
 | File | Job |
 |---|---|
-| `src/main.cpp` | 200 Hz control loop, remote commands, battery, console, LED |
+| `src/main.cpp` | 200 Hz control loop, remote commands, battery, console |
+| `src/leds.cpp` | sends the status lights to the LED strip and the board's LED |
 | `src/steppers.cpp` | step pulses for both motors from a 40 kHz timer interrupt |
 | `src/imu.cpp` | MPU6050 over I2C, axis mapping, gyro calibration |
 | `src/net.cpp` | WiFi, web server, WebSocket, who may drive |
 | `src/storage.cpp` | parameters in flash (NVS) |
-| [`core/`](../core) | the balance controller itself, shared with the tests and the simulator |
+| [`core/`](../core) | the balance controller itself, and what the status lights show (`status_light.cpp`), shared with the tests and the simulator |
 
 The controller has no ESP32 code in it. It takes one IMU reading and the
 drive command, and returns two wheel speeds. That is why the same source
