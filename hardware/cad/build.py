@@ -25,6 +25,7 @@ import checks  # noqa: E402
 import params as P  # noqa: E402
 import parts  # noqa: E402
 import simmesh  # noqa: E402
+import stiffness  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -113,6 +114,12 @@ def main():
     print("\nFasteners")
     for part, n in assembly.fastener_counts(items).items():
         print(f"  {n:3d} x {part}")
+
+    # -- stiffness ----------------------------------------------------------
+    real, flat = stiffness.report()
+    print("\nSideways stiffness (push at the top shelf, wheels on the floor, joints taken as rigid)")
+    print(f"  {real:5.1f} N/mm  this frame")
+    print(f"  {flat:5.1f} N/mm  the same frame from flat plates and flat trays")
 
     # -- the simulator's model ----------------------------------------------
     print("\nSimulator model")

@@ -11,6 +11,11 @@ bolt to the plates at the bottom, the electronics sit above them, the
 battery above that, and the switch on top. The heavy motors stay low, which
 makes the robot easy to balance and hard to hurt when it falls.
 
+Each side plate has a flat side and a ribbed side. The flat side faces in,
+towards the motors and shelves; the ribs face out, towards the wheel. The
+ribs, and the curved walls along the front and back of each shelf, are what
+keep the frame from leaning sideways.
+
 ## Before you start
 
 - Print the parts ([print settings](../hardware/BOM.md#printed-parts)).
@@ -27,9 +32,9 @@ makes the robot easy to balance and hard to hurt when it falls.
 
 ![Motors on the side plates](img/step1_motors.png)
 
-Bolt one motor to the inside of each side plate with four M3 × 8 screws
-from the outside. The round boss on the motor centres itself in the large
-hole. Turn each motor so its cable points **up**, towards the shelves.
+Bolt one motor to the flat side of each side plate with four M3 × 8 screws
+from the ribbed side. The round boss on the motor centres itself in the
+large hole. Turn each motor so its cable points **up**, towards the shelves.
 
 Tighten the screws firmly but stop when they are snug: the motor's threads
 are only 4.5 mm deep and the plate is plastic.
@@ -41,8 +46,8 @@ are only 4.5 mm deep and the plate is plastic.
 Both lower shelves go in with their flanges pointing **up**, like trays.
 
 - The **electronics shelf** (the one with four slotted posts and a notch
-  in the front and back edge) goes on the lowest row of holes, just above the
-  motors. Lead the motor cables up through the notches.
+  in its front and back wall) goes on the lowest row of holes, just above
+  the motors. Lead the motor cables up through the notches.
 - The **battery shelf** (four long strap slots and a window at one end)
   goes on the middle row. Put the window on the side where your battery
   lead will come down.
@@ -139,14 +144,16 @@ driver.
    will face the robot) and start an M3 × 10 screw into it through the
    hole in the side of the boss, just a turn or two.
 3. Turn the motor shaft so its flat faces the screw and slide the wheel
-   on, hub boss towards the robot. Leave a gap of about 4.5 mm between the
-   hub and the side plate; two M3 nuts held together make a handy gauge.
+   on, hub boss towards the robot. Stop when the end of the hub stands
+   just clear of the plate's ribs, by about the thickness of a business
+   card: look along the plate from the front. That leaves 4.5 mm between
+   the hub and the plate itself.
 4. Tighten the clamp screw onto the shaft's flat with the short end of the
    hex key, reaching in between the rim and the plate. Firm, not brutal:
    the screw bears on steel but the nut sits in plastic.
 
-Spin each wheel by hand. It must turn the motor without rubbing the plate
-or the screw heads, and without wobble.
+Spin each wheel by hand. It must turn the motor without rubbing the
+plate's ribs or the screw heads, and without wobble.
 
 ## 6. First start
 

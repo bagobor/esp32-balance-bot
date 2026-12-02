@@ -102,7 +102,7 @@ def clearances(items):
         ("tyre to side plate", _gap(items, exact("tire_R"), exact("side_plate_R"))),
         ("tyre to shelf screw heads", _gap(items, exact("tire_R"), name("shelf_"))),
         ("clamp screw head to side plate", _gap(items, exact("clamp_screw_R"), exact("side_plate_R"))),
-        ("hex-key corridor between side plate and rim", P.WHEEL_STANDOFF + P.HUB_BOSS),
+        ("hex-key corridor between the plate's ribs and the rim", P.WHEEL_STANDOFF + P.HUB_BOSS - P.PLATE_RIB_H),
         ("electronics (tallest part) to battery shelf", _gap(items, name("perfboard"), exact("shelf_battery"))),
         ("battery to rocker switch terminals", _gap(items, name("battery"), name("switch"))),
         ("battery to DC jack", _gap(items, name("battery"), name("dc_jack"))),

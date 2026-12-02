@@ -43,6 +43,7 @@ BOT_PARAMS="MOTOR_LENGTH=48 PRINT_HOLE_COMP=0.2" \
 | `checks.py` | STL checks, interference between all solids, clearances, fastener length rules |
 | `render.py` | off-screen VTK renderer (no window is opened) with Pillow labels |
 | `illustrations.py` | the eight pictures in `docs/img/` |
+| `stiffness.py` | estimate of how stiff the frame is against a sideways push, from the real cross-sections |
 | `simmesh.py` | the assembly as one mesh file for the simulator; the file's layout is described at its top |
 | `build.py` | the entry point |
 
@@ -58,6 +59,10 @@ of the wheel axle, which runs along X. The ground is at `z = -TIRE_OD / 2`.
   intended overlap: the tyre is modelled relaxed, 0.6 mm smaller than the rim.
 - Shelf holes line up with the side-plate holes, and each screw length matches
   the stack it goes through.
+
+It also prints an estimate of the frame's sideways stiffness next to the same
+frame made of flat plates and flat trays. The estimate treats the screw joints
+as rigid, so use it to compare two designs, not as a measured value.
 
 ## Common changes
 
@@ -76,6 +81,16 @@ the wheels move out with it. The screws must follow: at 6 mm use M3x10 motor
 screws (`MOTOR_SCREW_LENGTH=10`), at 4 mm use M3x8 shelf screws
 (`SHELF_SCREW_LENGTH=8`). The build fails with a message naming the screw until
 you do.
+
+**Stiffer or lighter frame.** The side plates carry ribs on their outer face:
+`PLATE_RIB_H` is their height, `PLATE_RIB_W` the width of the one around the
+edge and `PLATE_RUNG_W` the width of those around and beside the windows. The
+shelves have a wall along the front and back, `SHELF_WALL_T` thick, as high as
+the flanges at its ends and `SHELF_WALL_MIN` in the middle. Compare the
+stiffness the build prints before and after. Higher ribs leave less room for
+the hex key between plate and wheel rim; the clearance table shows how much.
+The bottom of a plate is a half circle of diameter `PLATE_W` about the axle, so
+a wider plate also sits closer to the ground.
 
 **Holes too tight.** Set `PRINT_HOLE_COMP`, for example to `0.2`. It is added to
 the diameter of every printed screw hole, to the nut pockets, to the wheel's

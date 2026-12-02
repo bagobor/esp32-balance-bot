@@ -47,10 +47,13 @@ MOTOR_SCREW_LENGTH = 8.0   # M3x8 through the plate into the motor
 # ---------------------------------------------------------------------------
 INNER_WIDTH = 100.0        # distance between the plates' inner faces
 PLATE_T = 5.0              # plate thickness
-PLATE_W = 64.0             # extent in Y (centred on the axle)
-PLATE_Z_MIN = -27.0        # bottom edge
+PLATE_W = 64.0             # extent in Y (centred on the axle); the bottom end
+                           # is a half circle of this diameter about the axle
 PLATE_Z_MAX = 133.0        # top edge
-PLATE_CORNER_R = 6.0
+PLATE_CORNER_R = 6.0       # top corners
+PLATE_RIB_H = 4.0          # ribs on the outer face: height above the plate
+PLATE_RIB_W = 4.0          # ...width of the rib around the edge
+PLATE_RUNG_W = 3.0         # ...width of the ribs around and beside the windows
 WINDOW_W = 28.0            # lightening windows between the shelf levels (Y)
 WINDOW_R = 6.0             # their corner radius
 WINDOW_MARGIN = 5.0        # solid plate kept above/below a shelf flange
@@ -63,6 +66,8 @@ SHELF_T = 3.0              # tray plate thickness
 SHELF_DEPTH = 64.0         # extent in Y
 FLANGE_T = 5.0             # flange thickness in X
 FLANGE_H = 14.0            # flange height including the tray plate
+SHELF_WALL_T = 3.0         # front and back walls: thickness
+SHELF_WALL_MIN = 5.0       # ...height in the middle; they rise to FLANGE_H at the flanges
 SHELF_HOLE_Y = 22.0        # flange screw holes at y = +/- this
 SHELF_HOLE_Z = 7.0         # ...this far above the tray's bottom face
 SHELF_SCREW_LENGTH = 10.0  # M3x10: plate + flange wall + nut
@@ -155,6 +160,7 @@ _apply_overrides(globals())
 # ---------------------------------------------------------------------------
 # Derived values - do not edit, change the inputs above instead
 # ---------------------------------------------------------------------------
+PLATE_Z_MIN = -PLATE_W / 2                      # -32 bottom of the round end
 PLATE_INNER_X = INNER_WIDTH / 2                 # 50
 PLATE_OUTER_X = PLATE_INNER_X + PLATE_T         # 55
 SHELF_L = INNER_WIDTH - SHELF_GAP_TOTAL         # 99.6

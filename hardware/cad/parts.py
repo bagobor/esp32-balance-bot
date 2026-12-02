@@ -39,20 +39,40 @@ def hex_prism_x(af, x0, x1, y, z):
 # ---------------------------------------------------------------------------
 # 1. side plate
 # ---------------------------------------------------------------------------
-def side_plate():
-    """Flat on the bed.  Local X = robot Y, local Y = robot Z, origin = axle."""
-    h = P.PLATE_Z_MAX - P.PLATE_Z_MIN
-    zc = (P.PLATE_Z_MAX + P.PLATE_Z_MIN) / 2
-    plate = rounded_box(0, zc, P.PLATE_W, h, 0, P.PLATE_T, P.PLATE_CORNER_R)
+def _plate_outline(inset, z0, z1):
+    """The plate's outline, `inset` in from the edge: straight sides, rounded
+    top corners, and a half circle about the axle at the bottom."""
+    w, top = P.PLATE_W - 2 * inset, P.PLATE_Z_MAX - inset
+    upper = (box(-w / 2, w / 2, 0, top, z0, z1)
+             .edges("|Z").edges(">Y").fillet(max(P.PLATE_CORNER_R - inset, 0.5)))
+    return upper.union(cyl(w, z1 - z0, (0, 0, z0), (0, 0, 1)))
 
-    cuts = [cyl(P.MOTOR_BOSS_HOLE_D + C, P.PLATE_T, (0, 0, 0), (0, 0, 1))]
+
+def side_plate():
+    """Inner face on the bed, ribs up.  Local X = robot Y, local Y = robot Z,
+    origin = axle.
+
+    The ribs on the outer face make the plate stiffer against bending
+    sideways: one runs around the edge, one around each window, and rungs
+    join the two.  The screw heads sit in the fields between them.
+    """
+    t, top, rung = P.PLATE_T, P.PLATE_T + P.PLATE_RIB_H, P.PLATE_RUNG_W
+    plate = _plate_outline(0, 0, top).cut(_plate_outline(P.PLATE_RIB_W, t, top))
+    reach = P.PLATE_W / 2 - P.PLATE_RIB_W / 2          # the rungs end inside the edge rib
+    for z0, z1 in window_spans():
+        plate = plate.union(rounded_box(0, (z0 + z1) / 2, P.WINDOW_W + 2 * rung, z1 - z0 + 2 * rung,
+                                        t, top, P.WINDOW_R + rung))
+        for a, b in ((z0 - rung, z0), (z1, z1 + rung)):
+            plate = plate.union(box(-reach, reach, a, b, t, top))
+
+    cuts = [cyl(P.MOTOR_BOSS_HOLE_D + C, top, (0, 0, 0), (0, 0, 1))]
     s = P.MOTOR_HOLE_SPACING / 2
     pts = [(sx * s, sy * s) for sx in (-1, 1) for sy in (-1, 1)]
     pts += [(sy * P.SHELF_HOLE_Y, z) for z in P.SHELF_HOLE_LEVELS for sy in (-1, 1)]
-    cuts += [cyl(P.M3_CLEAR_D + C, P.PLATE_T, (x, y, 0), (0, 0, 1)) for x, y in pts]
+    cuts += [cyl(P.M3_CLEAR_D + C, top, (x, y, 0), (0, 0, 1)) for x, y in pts]
 
     for z0, z1 in window_spans():
-        cuts.append(rounded_box(0, (z0 + z1) / 2, P.WINDOW_W, z1 - z0, 0, P.PLATE_T, P.WINDOW_R))
+        cuts.append(rounded_box(0, (z0 + z1) / 2, P.WINDOW_W, z1 - z0, 0, top, P.WINDOW_R))
 
     for c in cuts:
         plate = plate.cut(c)
@@ -74,13 +94,26 @@ def window_spans():
 # 2. shelves
 # ---------------------------------------------------------------------------
 def _shelf_base():
-    """Tray: plate on the bed, a flange standing up at each X end."""
+    """Tray: plate on the bed, a flange standing up at each X end and a wall
+    along the front and the back.
+
+    The walls turn the flat tray into a beam.  When the frame is pushed
+    sideways a shelf bends most next to its flanges and not at all in the
+    middle, so the walls are full height at the flanges and scooped low
+    between them.
+    """
     hl, hd = P.SHELF_L / 2, P.SHELF_DEPTH / 2
     xi = hl - P.FLANGE_T                      # inner face of the flanges
     s = box(-hl, hl, -hd, hd, 0, P.SHELF_T)
     for sx in (-1, 1):
         x0, x1 = sorted((sx * xi, sx * hl))
         s = s.union(box(x0, x1, -hd, hd, 0, P.FLANGE_H))
+    rise = P.FLANGE_H - P.SHELF_WALL_MIN
+    r = (xi * xi + rise * rise) / (2 * rise)  # arc through the flange tops and the low middle
+    scoop = cyl(2 * r, P.SHELF_DEPTH + 2, (0, -hd - 1, P.SHELF_WALL_MIN + r), (0, 1, 0))
+    for sy in (-1, 1):
+        y0, y1 = sorted((sy * hd, sy * (hd - P.SHELF_WALL_T)))
+        s = s.union(box(-xi, xi, y0, y1, 0, P.FLANGE_H).cut(scoop))
     for sx in (-1, 1):
         for sy in (-1, 1):
             y, z = sy * P.SHELF_HOLE_Y, P.SHELF_HOLE_Z
@@ -105,7 +138,7 @@ def shelf_electronics():
     # motor-cable notches, open to the front and back edges
     hd = P.SHELF_DEPTH / 2
     for sy in (-1, 1):
-        s = s.cut(rounded_box(0, sy * hd, P.CABLE_CUT_L, 2 * P.CABLE_CUT_D, 0, P.SHELF_T, P.CABLE_CUT_R))
+        s = s.cut(rounded_box(0, sy * hd, P.CABLE_CUT_L, 2 * P.CABLE_CUT_D, 0, P.FLANGE_H, P.CABLE_CUT_R))
     return s
 
 
@@ -200,10 +233,10 @@ def tire():
 
 # name -> (builder, quantity, material, print note)
 PRINTED = {
-    "side_plate": (side_plate, 2, "PLA/PETG", "flat on the bed, no supports"),
-    "shelf_electronics": (shelf_electronics, 1, "PLA/PETG", "plate on the bed, flanges up, no supports"),
-    "shelf_battery": (shelf_battery, 1, "PLA/PETG", "plate on the bed, flanges up, no supports"),
-    "shelf_top": (shelf_top, 1, "PLA/PETG", "plate on the bed, flanges up, no supports"),
+    "side_plate": (side_plate, 2, "PLA/PETG", "flat side on the bed, ribs up, no supports"),
+    "shelf_electronics": (shelf_electronics, 1, "PLA/PETG", "plate on the bed, walls up, no supports"),
+    "shelf_battery": (shelf_battery, 1, "PLA/PETG", "plate on the bed, walls up, no supports"),
+    "shelf_top": (shelf_top, 1, "PLA/PETG", "plate on the bed, walls up, no supports"),
     "wheel": (wheel, 2, "PLA/PETG", "outboard face on the bed, hub boss up, no supports"),
     "tire": (tire, 2, "TPU 95A", "flat, no supports"),
 }
