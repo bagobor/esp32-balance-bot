@@ -51,6 +51,17 @@
 	)
 	(attr exclude_from_pos_files exclude_from_bom)
 	(duplicate_pad_numbers_are_jumpers no)
+	(fp_circle
+		(center 0 0)
+		(end 3 0)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(fill no)
+		(layer "F.CrtYd")
+		(uuid "573481be-be3f-5cfd-8cf9-3d1a54df80bd")
+	)
 	(pad "" np_thru_hole circle
 		(at 0 0)
 		(size 3.2 3.2)

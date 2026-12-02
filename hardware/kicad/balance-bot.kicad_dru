@@ -1,0 +1,22 @@
+(version 1)
+
+# Parts that sit closer than their courtyards allow, on purpose. A negative courtyard
+# clearance switches the overlap check off for that pair only; every other pair keeps it.
+
+# Each DIP switch lies between the two socket strips of its driver, under the driver board:
+# solder the switch first, then the sockets.
+(rule "DIP switch between its driver's sockets"
+  (constraint courtyard_clearance (min -1mm))
+  (condition "(A.Reference == 'S1' && (B.Reference == 'J3' || B.Reference == 'J4')) || (A.Reference == 'S2' && (B.Reference == 'J5' || B.Reference == 'J6')) || (B.Reference == 'S1' && (A.Reference == 'J3' || A.Reference == 'J4')) || (B.Reference == 'S2' && (A.Reference == 'J5' || A.Reference == 'J6'))"))
+
+# Each motor header is the row next to its driver's motor-side socket, 2.54 mm apart:
+# the two strips touch, as a 2-row header would.
+(rule "motor header beside its driver socket"
+  (constraint courtyard_clearance (min -1mm))
+  (condition "(A.Reference == 'J7' && B.Reference == 'J4') || (A.Reference == 'J4' && B.Reference == 'J7') || (A.Reference == 'J8' && B.Reference == 'J6') || (A.Reference == 'J6' && B.Reference == 'J8')"))
+
+# D1 (SOD-123) sits in the 2.54 mm between the left driver's socket J3 and the ESP32
+# socket J1: 0.47 mm from each socket's body.
+(rule "D1 between two sockets"
+  (constraint courtyard_clearance (min -1mm))
+  (condition "(A.Reference == 'D1' && (B.Reference == 'J1' || B.Reference == 'J3')) || (B.Reference == 'D1' && (A.Reference == 'J1' || A.Reference == 'J3'))"))

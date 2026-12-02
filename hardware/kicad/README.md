@@ -10,6 +10,7 @@ order with [`export.py`](export.py).
 | `balance-bot.kicad_sch` | one sheet: a symbol for every part, joined by net labels named as the board's nets. Each symbol carries what the parts lists need: `Manufacturer`, `MPN`, `LCSC` (for the parts a machine places), `Description`, `Package` and `Note` (polarity, where it goes) |
 | `balance-bot.pretty/` | the footprints the schematic and the board use, with KiCad's 3D models |
 | `balance-bot.kicad_pro` | the design rules: 0.2 mm clearance, 0.3 mm tracks, 0.5 mm to the edge, 0.4 mm holes, 0.8 mm vias |
+| `balance-bot.kicad_dru` | custom rules: the few part pairs allowed closer than their courtyards (below) |
 | `fp-lib-table` | points KiCad at `balance-bot.pretty` |
 | `export.py` | checks the project and writes the order files and the pictures (below) |
 
@@ -52,6 +53,12 @@ files here.
 
 - KiCad's design rule check with the schematic parity check: no errors, no
   warnings, nothing unconnected, no parity issues.
+  Every footprint has a courtyard (`F.Courtyard`) and a missing one is an
+  error, so the check also catches parts placed on top of each other. A
+  few pairs sit closer on purpose and are waived, pair by pair, in
+  `balance-bot.kicad_dru`: each DIP switch between its driver's sockets
+  (solder the switch first), each motor header beside its driver socket,
+  and D1 between two sockets. Any other overlap is still an error.
 - KiCad's electrical rules check: nothing to report.
 - the outline (82 × 54 mm) and the four mounting holes (66 × 46 mm apart)
   against [`params.py`](../cad/params.py), which the printed parts are made

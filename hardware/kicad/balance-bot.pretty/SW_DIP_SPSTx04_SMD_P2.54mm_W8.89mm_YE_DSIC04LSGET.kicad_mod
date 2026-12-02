@@ -51,6 +51,46 @@
 	)
 	(attr smd)
 	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -5.25 -4.71)
+		(end 5.25 -4.71)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "dd95e49c-5836-5786-91dc-99db372f970e")
+	)
+	(fp_line
+		(start 5.25 -4.71)
+		(end 5.25 4.71)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "51f30ff9-83c0-522c-bc93-a7b47b693a49")
+	)
+	(fp_line
+		(start 5.25 4.71)
+		(end -5.25 4.71)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "94794afa-2a5d-5d51-9ee9-5661db80da5b")
+	)
+	(fp_line
+		(start -5.25 4.71)
+		(end -5.25 -4.71)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "73b21b02-bb66-5378-aafe-bdb4aee7929d")
+	)
 	(pad "1" smd rect
 		(at -4.445 -3.81)
 		(size 1.1 1.3)

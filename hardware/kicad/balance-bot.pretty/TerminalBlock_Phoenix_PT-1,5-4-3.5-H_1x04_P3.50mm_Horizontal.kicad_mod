@@ -51,6 +51,46 @@
 	)
 	(attr through_hole)
 	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -2 -3.5)
+		(end 12.5 -3.5)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "6bee7a90-8f3e-5c32-836b-598383a18d4d")
+	)
+	(fp_line
+		(start 12.5 -3.5)
+		(end 12.5 4.75)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "ecbb0d49-f882-56d0-a024-0587eb482272")
+	)
+	(fp_line
+		(start 12.5 4.75)
+		(end -2 4.75)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "69a63e54-5d92-5bd7-b254-8362f3dbfae2")
+	)
+	(fp_line
+		(start -2 4.75)
+		(end -2 -3.5)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "81872889-2c85-5ebc-b949-9bc6aae4b20c")
+	)
 	(pad "1" thru_hole rect
 		(at 10.5 0)
 		(size 2.4 2.4)
