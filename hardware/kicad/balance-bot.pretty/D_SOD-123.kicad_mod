@@ -1,0 +1,12 @@
+(footprint "D_SOD-123"
+	(version 20240108) (generator "balance-bot-kicad.py") (generator_version "8.0") (layer "F.Cu")
+	(property "Reference" "REF**" (at 0 -1.5 0) (layer "F.Fab") (uuid 967e9253-0b8f-5c38-8ddc-3790214ca09b) (effects (font (size 0.8 0.8) (thickness 0.12))))
+	(property "Value" "D_SOD-123" (at 0 1.5 0) (layer "F.Fab") (uuid add9732c-0072-53d3-b256-5f5ad260c92c) (effects (font (size 0.8 0.8) (thickness 0.12))))
+	(property "Footprint" "balance-bot:D_SOD-123" (at 0 0 0) (layer "F.Fab") (hide yes) (uuid 784fdd5d-4738-5236-a502-9d791c56a998) (effects (font (size 0.8 0.8) (thickness 0.12))))
+	(property "Datasheet" "" (at 0 0 0) (layer "F.Fab") (hide yes) (uuid 29c6cd1a-690e-5b71-99da-b58bfb3b2268) (effects (font (size 0.8 0.8) (thickness 0.12))))
+	(property "Description" "" (at 0 0 0) (layer "F.Fab") (hide yes) (uuid b4cd81f2-8159-50d8-a54c-1a8dd57e5522) (effects (font (size 0.8 0.8) (thickness 0.12))))
+	(attr smd)
+	(pad "1" smd rect (at -1.5875 0 0) (size 1.1 1.2) (layers "F.Cu" "F.Paste" "F.Mask") (uuid 88528f4c-4618-5e9c-9c52-3c378c335dd1))
+	(pad "2" smd rect (at 1.5875 0 0) (size 1.1 1.2) (layers "F.Cu" "F.Paste" "F.Mask") (uuid ca9c0977-7df8-5add-b6ab-1fd3a4fb3204))
+	(model "${KICAD10_3DMODEL_DIR}/Diode_SMD.3dshapes/D_SOD-123.step" (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))
+)

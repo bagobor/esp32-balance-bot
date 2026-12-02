@@ -1,0 +1,13 @@
+(footprint "Fuseholder_Blade_ATO_Keystone_3557-2"
+	(version 20240108) (generator "balance-bot-kicad.py") (generator_version "8.0") (layer "F.Cu")
+	(property "Reference" "REF**" (at 0 -1.5 0) (layer "F.Fab") (uuid 2c498493-538f-5b34-a214-7586edc058c0) (effects (font (size 0.8 0.8) (thickness 0.12))))
+	(property "Value" "Fuseholder_Blade_ATO_Keystone_3557-2" (at 0 1.5 0) (layer "F.Fab") (uuid 0b9546a9-33a4-58b8-8496-f3c63e153659) (effects (font (size 0.8 0.8) (thickness 0.12))))
+	(property "Footprint" "balance-bot:Fuseholder_Blade_ATO_Keystone_3557-2" (at 0 0 0) (layer "F.Fab") (hide yes) (uuid ab062aed-8bc6-5477-85ab-45bd7b259c79) (effects (font (size 0.8 0.8) (thickness 0.12))))
+	(property "Datasheet" "" (at 0 0 0) (layer "F.Fab") (hide yes) (uuid 03ef2d5a-04d7-56a0-8d78-4f3c6a858fb6) (effects (font (size 0.8 0.8) (thickness 0.12))))
+	(property "Description" "" (at 0 0 0) (layer "F.Fab") (hide yes) (uuid 4adedc59-74ef-5a08-b956-e8a9d961cb62) (effects (font (size 0.8 0.8) (thickness 0.12))))
+	(attr through_hole)
+	(pad "1" thru_hole circle (at -1.7 -6.75 0) (size 3 3) (drill 1.8) (layers "*.Cu" "*.Mask") (remove_unused_layers no) (uuid 698f90a6-b527-5b49-b01b-18c872de8a5a))
+	(pad "1" thru_hole circle (at 1.7 -6.75 0) (size 3 3) (drill 1.8) (layers "*.Cu" "*.Mask") (remove_unused_layers no) (uuid c94668fe-1262-52ce-b1bb-f8e006e3d21a))
+	(pad "2" thru_hole circle (at -1.7 6.75 0) (size 3 3) (drill 1.8) (layers "*.Cu" "*.Mask") (remove_unused_layers no) (uuid 3f40a67b-f46b-5beb-9706-d788f54028e1))
+	(pad "2" thru_hole circle (at 1.7 6.75 0) (size 3 3) (drill 1.8) (layers "*.Cu" "*.Mask") (remove_unused_layers no) (uuid 975721a4-3840-52c2-8bb1-b39f21f74ca0))
+)

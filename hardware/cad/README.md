@@ -47,6 +47,7 @@ BOT_PARAMS="MOTOR_LENGTH=48 PRINT_HOLE_COMP=0.2" \
 | `pcbassembly.py` | the parts lists, the placement file for the surface-mount parts and the assembly drawing for ordering the board with parts soldered in, in `hardware/pcb/assembly/`; checks every part against the written files |
 | `pcbfaults.py` | breaks a copy of the files one fault at a time to show that `pcbcheck.py` notices; run by hand, about a minute |
 | `pcb3d.py` | the circuit board with its parts as a 3D model, from the written files and the part sizes in `board.py`; draws `pcb_3d.png` and `pcb_3d_fitted.png`; run by hand |
+| `kicad.py` | the same board as a KiCad 10 project in `hardware/kicad/`: board, schematic, footprints and design rules; run by hand |
 | `assembly.py` | places every part in robot coordinates; assigns assembly steps and exploded-view offsets |
 | `checks.py` | STL checks, interference between all solids, clearances, fastener length rules |
 | `render.py` | off-screen VTK renderer (no window is opened) with Pillow labels |

@@ -13,3 +13,9 @@ _site/
 
 # PlatformIO (see also firmware/.gitignore)
 .pio/
+
+# KiCad's own files beside the generated project (hardware/cad/kicad.py)
+hardware/kicad/*.kicad_prl
+hardware/kicad/*-backups/
+hardware/kicad/*_drc_violations.json
+hardware/kicad/fp-info-cache

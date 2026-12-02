@@ -1,0 +1,12 @@
+(footprint "C_0805_2012Metric"
+	(version 20240108) (generator "balance-bot-kicad.py") (generator_version "8.0") (layer "F.Cu")
+	(property "Reference" "REF**" (at 0 -1.5 0) (layer "F.Fab") (uuid ad3c1162-2aa2-58df-821b-0a353540b7e4) (effects (font (size 0.8 0.8) (thickness 0.12))))
+	(property "Value" "C_0805_2012Metric" (at 0 1.5 0) (layer "F.Fab") (uuid 616fc93a-fd33-5db8-846e-3afb2dcef6c2) (effects (font (size 0.8 0.8) (thickness 0.12))))
+	(property "Footprint" "balance-bot:C_0805_2012Metric" (at 0 0 0) (layer "F.Fab") (hide yes) (uuid adbde3f4-ff81-580b-b596-ef885059f327) (effects (font (size 0.8 0.8) (thickness 0.12))))
+	(property "Datasheet" "" (at 0 0 0) (layer "F.Fab") (hide yes) (uuid 4659c1f6-6289-5974-a807-0954ec27abd4) (effects (font (size 0.8 0.8) (thickness 0.12))))
+	(property "Description" "" (at 0 0 0) (layer "F.Fab") (hide yes) (uuid 6451c088-c760-5221-9737-ef5e1efb1965) (effects (font (size 0.8 0.8) (thickness 0.12))))
+	(attr smd)
+	(pad "1" smd rect (at -0.9525 0 0) (size 1.2 1.4) (layers "F.Cu" "F.Paste" "F.Mask") (uuid 2d973b84-e383-5aa3-9653-500eac53d691))
+	(pad "2" smd rect (at 0.9525 0 0) (size 1.2 1.4) (layers "F.Cu" "F.Paste" "F.Mask") (uuid f4f3b6a8-f489-579e-9f34-beea6b45d882))
+	(model "${KICAD10_3DMODEL_DIR}/Capacitor_SMD.3dshapes/C_0805_2012Metric.step" (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))
+)

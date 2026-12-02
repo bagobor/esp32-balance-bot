@@ -130,7 +130,7 @@ class Board:
         self.copper = [[_moved(s, dx, dy) for s in read_gerber(path(e))] for e in ("F_Cu.gtl", "B_Cu.gbl")]
         self.mask = [[_moved(s, dx, dy) for s in read_gerber(path(e))] for e in ("F_Mask.gts", "B_Mask.gbs")]
         self.paste = [_moved(s, dx, dy) for s in read_gerber(path("F_Paste.gtp"))]
-        self.silk = [_moved(s, dx, dy) for s in read_gerber(path("F_Silkscreen.gto"))]
+        self.silk = [[_moved(s, dx, dy) for s in read_gerber(path(e))] for e in ("F_Silkscreen.gto", "B_Silkscreen.gbo")]
         self.plated = [(x + dx, y + dy, d) for x, y, d in read_drill(path("-PTH.drl"))]
         self.unplated = [(x + dx, y + dy, d) for x, y, d in read_drill(path("NPTH.drl"))]
 
@@ -550,11 +550,12 @@ def check(folder):
          f"{opened} pads open, {covered // 2} vias covered" if not wrong else "; ".join(wrong[:3]), not wrong)
 
     # --- silkscreen ---
-    thin = min(_width(s) for s in b.silk)
-    on_pad = min((gap(b.silk[i], b.mask[0][j]) for i, j in _near(b.silk, b.mask[0], 0.4)), default=9.9)
-    in_board = min(_depth(s) for s in b.silk)
-    rule("silkscreen: lines >= 0.15 mm, >= 0.1 mm from every pad, >= 0.4 mm inside the edge",
-         f"{thin:.2f}, {on_pad:.2f} and {in_board:.2f} mm", thin >= 0.15 - EPS and on_pad >= 0.1 - EPS and in_board >= 0.4)
+    for side, (silk, mask) in zip(("top", "bottom"), zip(b.silk, b.mask)):
+        thin = min(_width(s) for s in silk)
+        on_pad = min((gap(silk[i], mask[j]) for i, j in _near(silk, mask, 0.4)), default=9.9)
+        in_board = min(_depth(s) for s in silk)
+        rule(f"{side} silkscreen: lines >= 0.15 mm, >= 0.1 mm from every pad, >= 0.4 mm inside the edge",
+             f"{thin:.2f}, {on_pad:.2f} and {in_board:.2f} mm", thin >= 0.15 - EPS and on_pad >= 0.1 - EPS and in_board >= 0.4)
     return out
 
 
@@ -615,10 +616,9 @@ def picture(b, layer, scale=SCALE, margin=MARGIN, page=PAGE):
     both = Image.new("L", size, 0)
     both.paste(copper, mask=opening)
     img.paste(GOLD, mask=both)
-    if layer == 0:
-        silk = layer_of(b.silk)
-        silk.paste(0, mask=opening)
-        img.paste(SILK, mask=silk)
+    silk = layer_of(b.silk[layer])
+    silk.paste(0, mask=opening)
+    img.paste(SILK, mask=silk)
     holes = layer_of([("c", x, y, d / 2) for x, y, d in b.plated + b.unplated])
     img.paste(page, mask=holes)
     outside = Image.eval(board, lambda v: 255 - v)

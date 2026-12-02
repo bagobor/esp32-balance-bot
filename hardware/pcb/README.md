@@ -21,8 +21,8 @@ less than a board that has run a robot. Order the smallest quantity first.
 
 ## Order it
 
-Upload [balance-bot-pcb-rev4.zip](balance-bot-pcb-rev4.zip) to a board
-house. It holds the nine files of the [`gerbers`](gerbers) folder:
+Upload [balance-bot-pcb-rev5.zip](balance-bot-pcb-rev5.zip) to a board
+house. It holds the ten files of the [`gerbers`](gerbers) folder:
 
 | File | Contents |
 |---|---|
@@ -32,6 +32,7 @@ house. It holds the nine files of the [`gerbers`](gerbers) folder:
 | `balance-bot-B_Mask.gbs` | solder mask openings, bottom |
 | `balance-bot-F_Paste.gtp` | solder paste, top: the 28 pads of the eight surface-mount parts |
 | `balance-bot-F_Silkscreen.gto` | printed labels, top |
+| `balance-bot-B_Silkscreen.gbo` | printed labels, bottom: the parts' names on the side their pins are soldered on |
 | `balance-bot-Edge_Cuts.gm1` | board outline |
 | `balance-bot-PTH.drl` | plated holes |
 | `balance-bot-NPTH.drl` | the four mounting holes, not plated |
@@ -40,8 +41,9 @@ The copper, mask, paste, label and outline files are Gerber (RS-274X), the
 two hole files Excellon, all in millimetres with the board's lower left
 corner at the origin. The file endings are the ones KiCad writes, which the
 upload pages of the usual board houses sort into layers by themselves.
-There is no label layer and no paste layer for the bottom: nothing is
-mounted there. The paste file matters only to a service that solders the
+There is no paste layer for the bottom: nothing is mounted there. The
+labels are printed on both sides, which the usual board houses do at no
+extra cost. The paste file matters only to a service that solders the
 surface-mount parts; a bare board is made without it.
 
 The archive has **not been uploaded to a board house yet**. PCBWay's help
@@ -98,12 +100,12 @@ There are two ways to have soldering done for you, and the
 
 | File | Contents |
 |---|---|
-| [`balance-bot-bom-jlcpcb-rev4.csv`](assembly/balance-bot-bom-jlcpcb-rev4.csv) | the eight surface-mount parts with JLCPCB's stock numbers, in the columns JLCPCB's upload asks for |
-| [`balance-bot-placement-rev4.csv`](assembly/balance-bot-placement-rev4.csv) | where the machine puts each of those eight: centre, side and rotation ("pick and place", "centroid" or "CPL" file) |
-| [`balance-bot-bom-rev4.csv`](assembly/balance-bot-bom-rev4.csv) | the full parts list, all 22 parts: name on the board, quantity, maker, maker's part number, package, a note on polarity. Its columns are those of PCBWay's sample list; any spreadsheet opens it. |
-| [`balance-bot-assembly-rev4.png`](assembly/balance-bot-assembly-rev4.png) | the assembly drawing: where each part goes and which way round |
+| [`balance-bot-bom-jlcpcb-rev5.csv`](assembly/balance-bot-bom-jlcpcb-rev5.csv) | the eight surface-mount parts with JLCPCB's stock numbers, in the columns JLCPCB's upload asks for |
+| [`balance-bot-placement-rev5.csv`](assembly/balance-bot-placement-rev5.csv) | where the machine puts each of those eight: centre, side and rotation ("pick and place", "centroid" or "CPL" file) |
+| [`balance-bot-bom-rev5.csv`](assembly/balance-bot-bom-rev5.csv) | the full parts list, all 22 parts: name on the board, quantity, maker, maker's part number, package, a note on polarity. Its columns are those of PCBWay's sample list; any spreadsheet opens it. |
+| [`balance-bot-assembly-rev5.png`](assembly/balance-bot-assembly-rev5.png) | the assembly drawing: where each part goes and which way round |
 
-![The assembly drawing](assembly/balance-bot-assembly-rev4.png)
+![The assembly drawing](assembly/balance-bot-assembly-rev5.png)
 
 Left for you either way, and marked "not fitted" in the full list and the
 drawing:
@@ -147,7 +149,7 @@ part from outside that list adds a fee of its own, as does soldering pins
 by hand.
 
 To save the switches' fee, delete their line from
-`balance-bot-bom-jlcpcb-rev4.csv` before uploading it, or leave them
+`balance-bot-bom-jlcpcb-rev5.csv` before uploading it, or leave them
 unselected where JLCPCB lists the matched parts, and solder them yourself:
 their leads are 2.54 mm apart and stand out from the body, so an iron
 reaches each one.
@@ -156,8 +158,8 @@ Going by JLCPCB's help pages:
 
 1. Upload the archive and choose the board's settings as above.
 2. Add assembly: the top side, the low-cost ("economic") kind.
-3. Upload `balance-bot-bom-jlcpcb-rev4.csv` as the parts list (BOM) and
-   `balance-bot-placement-rev4.csv` as the placement (CPL) file. The
+3. Upload `balance-bot-bom-jlcpcb-rev5.csv` as the parts list (BOM) and
+   `balance-bot-placement-rev5.csv` as the placement (CPL) file. The
    stock numbers are in the column `JLCPCB Part #`; some of JLCPCB's
    pages call that column `LCSC Part #`. If the upload does not recognise
    it, point it at that column by hand.
@@ -290,6 +292,19 @@ value beside them. What is different:
 - **No wires on the solder side.** The motor supply runs on the bottom in
   2 mm tracks, the 5 V and 3.3 V supplies in 1 mm tracks, signals in
   0.4 mm.
+- **Ground fills the free copper**, on both sides: the logic's ground
+  (`GND`) and the motors' ground (`GND_PWR`) each spread into the room
+  nearest to them and stay apart, as they do in the tracks; they meet only
+  through the boards plugged in. The fill keeps 0.4 mm from other nets,
+  1 mm from the edge and 3 mm from the ESP32 board's antenna. Where it
+  reaches a ground pin it leaves a 0.5 mm gap around the pad and joins it
+  by up to four 0.5 mm spokes (thermal relief), so the iron heats the
+  pin, not the whole ground plane: every joint solders like any other.
+- **The part names are on both sides.** The top tells where each part
+  goes; the bottom, the side the pins are soldered on, repeats the
+  outlines and names (`ESP32`, `LEFT DRIVER`, `RIGHT MOTOR`, `IMU`,
+  `5V CONVERTER`, `FUSE`, the terminals and the capacitors' `+`), so
+  that whoever solders sees which row of pins belongs to what.
 - **Larger outline**, 82 × 54 mm instead of 70 × 50 mm, on the same four
   mounting holes (66 × 46 mm, 3.2 mm, no drilling). It leaves 2 mm to the
   shelf's walls and 3.8 mm to its flanges. The screws are the same
@@ -394,6 +409,42 @@ of the battery plug into `B+` and `B-` and the switch's two wires into the
 Then do the [checks before first power](../../docs/wiring.md#check-before-first-power)
 and mount the board as in the [assembly guide](../../docs/assembly.md#3-electronics).
 
+### Soldering it as a beginner (15 and up)
+
+The board is meant to be soldered by someone learning, with an adult who
+has soldered before nearby for the first session.
+
+- **Order it with the surface-mount parts placed by machine**
+  ([the cheap way](#the-cheap-way-the-surface-mount-parts-placed-by-machine)).
+  What is left is through-hole only: 107 pins, all 2.54 mm apart or
+  wider, on 1.6 mm pads. Those pads are the usual size on kit boards; they
+  are not larger because tracks pass between the pins.
+- **Tools:** a temperature-controlled iron with a chisel tip of 2 to
+  3 mm, set to about 330 °C for leaded solder or 360 °C for lead-free;
+  0.8 mm rosin-core solder (leaded 63/37 is the easier one to learn on;
+  wash hands after); a damp sponge or brass wool; flush cutters; safety
+  glasses, since cut leads fly.
+- **Safety:** work in a ventilated room with a small fan drawing the smoke
+  away, not towards your face; put the iron back in its stand every time;
+  the tip is hot for minutes after switching off. No battery is connected
+  while soldering.
+- **The order** of [Soldering](#soldering) above, from the lowest parts
+  to the tallest, so the board lies flat on the bench each time. Solder one
+  pin of a socket first, check it stands straight, then the rest.
+- **A good joint** heats pad and pin together for one to two seconds,
+  then the solder goes in: it flows round the pin into a small shiny cone.
+  A ball that sits on top did not get the pad hot.
+- **The large joints take longer:** the terminal block, the fuse holder,
+  the motor supply pins of the drivers (`VMOT`, `GND`) and the converter's
+  legs sit on wide tracks. Hold the iron three to four seconds before
+  feeding solder. The ground pins are on thermal spokes and solder like
+  the others.
+- **Check before power:** look at every joint with a magnifier against
+  the bottom's labels, for a bridge between two pins or a pin with no
+  solder, then do the [checks before first power](../../docs/wiring.md#check-before-first-power).
+- Soldering the surface-mount parts by hand (step 1 above) is for someone
+  who has soldered before: the parts are 2 mm long and need tweezers.
+
 ## How much current the tracks carry
 
 Estimates after IPC-2221 for 1 oz copper on an outer layer, warming by
@@ -433,28 +484,29 @@ them with `board.py`:
   switch's other terminal to each driver; the 5 V supply is never narrower
   than 0.4 mm
 - the solder mask is open over every pad and closed over the vias; no
-  label touches a pad or leaves the board
+  label, on either side, touches a pad or leaves the board
 - the outline has the size the electronics shelf was checked against, and
   the mounting holes are on its posts
 
 [`pcbfaults.py`](../cad/pcbfaults.py) shows that these checks can fail. It
-breaks a copy of the files one fault at a time: each of the 240 track
-pieces removed in turn, a track across each of the 86 pairs of
+breaks a copy of the files one fault at a time: each of the 240 routed
+track pieces removed in turn, a track across each of the 86 pairs of
 neighbouring pins of different nets, across the two pads of each
 resistor, capacitor and diode and across each way of each switch, a track stopping
 just short of the next pin, thin tracks, small pads, a pad on the wrong
 side, holes moved, missing or added, paste missing, too large or in the
-wrong place, a gap in the outline, mask and labels in the wrong place.
-Every fault is caught, apart from track pieces whose copper is there
-twice and one piece that closes a loop: under `S2`, a via of the 3.3 V
-supply touches a 3.3 V track beside it, so the way from the switch to the
-right driver's `VDD` is made twice. That costs nothing electrically, and
-the script reports it apart.
+wrong place, a gap in the outline, mask and labels in the wrong place, on
+the top and on the solder side. All 48 faults are caught. Track pieces whose
+copper is there twice (drawn again by the ground fill, by another
+connection of the same net, or on the other side between the same two
+holes) change nothing when removed, and the script reports them apart. The
+ground fill's rows are not removed one by one: they overlap, so each is
+there to spare.
 
 Revision 2's files were also opened in [tracespace view](https://tracespace.io/view/),
 a Gerber viewer that shares no code with this project, which recognised
 every file as the right layer and drew both sides as this project's own
-pictures do. The files of revisions 3 and 4 come from the same writer but
+pictures do. The files of revisions 3 to 5 come from the same writer but
 **have not been opened in an outside viewer**: the board house's preview is the first
 one.
 
@@ -462,9 +514,17 @@ What has **not** been done:
 
 - No board has been made, soldered or powered, by hand or by an
   [assembly service](#order-it-assembled).
-- The files have not been through the design rule check of a PCB program
-  such as KiCad, and there is no schematic or KiCad project. The checks
-  above are this project's own.
+- The Gerber files have not been through the design rule check of a PCB
+  program. The same board as a KiCad project ([`hardware/kicad/`](../kicad/))
+  passes KiCad 10's design rule check (with the schematic parity check)
+  and electrical rules check with no errors, and the copper,
+  paste, silkscreen and drill files that KiCad plots from it pass
+  `pcbcheck.py`; the files to order are still the ones here. The DRC's
+  only warnings are about 200 "dangling track" ones: the ground fill is
+  made of overlapping rows of track, which KiCad counts as joined only
+  where one ends on another.
+- The ground fill has no stitching vias: the top and bottom fill of each
+  ground join through the ground pins' holes only.
 - The switch settings for DRV8825 and TMC2209 follow the drivers' data
   sheets and have not been tried.
 - Whether a driver sits fully in its sockets over the switch has only
@@ -491,6 +551,7 @@ changing a track width or a clearance at the top of `pcb.py`:
 hardware/cad/.venv/bin/python hardware/cad/pcb.py         # the files, the checks, the pictures, the assembly files
 hardware/cad/.venv/bin/python hardware/cad/pcbfaults.py   # the checks checked, about a minute
 hardware/cad/.venv/bin/python hardware/cad/pcb3d.py       # the two 3D pictures
+hardware/cad/.venv/bin/python hardware/cad/kicad.py       # the KiCad project in hardware/kicad/
 ```
 
 `hardware/cad/build.py` runs the first of these as part of the full build.

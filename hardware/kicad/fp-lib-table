@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "balance-bot")(type "KiCad")(uri "${KIPRJMOD}/balance-bot.pretty")(options "")(descr "Footprints of the balance bot's board, written by hardware/cad/kicad.py"))
+)

@@ -1,7 +1,7 @@
-G04 #@! TF.GenerationSoftware,esp32-balance-bot,pcb.py,4*
+G04 #@! TF.GenerationSoftware,esp32-balance-bot,pcb.py,5*
 G04 #@! TF.FileFunction,Soldermask,Top*
 G04 #@! TF.FilePolarity,Negative*
-G04 balance-bot rev 4: Soldermask,Top*
+G04 balance-bot rev 5: Soldermask,Top*
 %FSLAX46Y46*%
 %MOMM*%
 %LPD*%

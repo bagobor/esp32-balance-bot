@@ -19,6 +19,8 @@ twice: drawn again by another connection of the same net, or on the other
 side between the same two plated holes; or it closes a loop, its two ends
 still joined by other copper of its net on the same side.  The script
 checks that as well and counts the loops apart.
+The ground fill's rows are not removed one by one: they overlap, so each
+is there to spare by design.
 
 The repository's files are not touched; the faults are made in a copy.
 """
@@ -34,11 +36,15 @@ import pcb  # noqa: E402
 import pcbcheck  # noqa: E402
 
 WORK = Path(tempfile.mkdtemp(prefix="pcbfaults-"))
-pcb.write(WORK / "made", log=lambda _text: None)
+LAYOUT = pcb.write(WORK / "made", log=lambda _text: None)
 SRC = WORK / "made/gerbers"
 TMP = WORK / "broken"
 N = pcb.NAME + "-"
 OX, OY = pcb.L / 2, pcb.W / 2                                # the files' origin is the board's corner
+FILL = {(("F_Cu.gtl", "B_Cu.gbl")[t.layer], *(round((v + o) * 1e4) for v, o in ((t.x0, OX), (t.y0, OY), (t.x1, OX), (t.y1, OY))))
+        for t in LAYOUT.fill}                                # ground fill: rows that overlap, each one there to spare
+FILL -= {(("F_Cu.gtl", "B_Cu.gbl")[t.layer], *(round((v + o) * 1e4) for v, o in ((t.x0, OX), (t.y0, OY), (t.x1, OX), (t.y1, OY))))
+         for t in LAYOUT.tracks}                             # a spoke along a track: the track is still tested
 
 
 def fresh():
@@ -152,7 +158,7 @@ def piece(ls, a):
 for layer in ("F_Cu.gtl", "B_Cu.gbl"):
     fresh()
     base = lines(layer)
-    all_tracks = tracks(layer)
+    all_tracks = [(a, b_) for a, b_ in tracks(layer) if (layer, *(round(v * 1e4) for v in piece(base, a))) not in FILL]
     quiet, doubled, loops = [], [], []
     for a, b_ in all_tracks:
         ls = list(base)
@@ -421,6 +427,8 @@ case("the mask opened over a track", "solder mask", lambda: add_flash("B_Mask.gb
 case("a silkscreen line across a pad", "silkscreen", lambda: add_copper("F_Silkscreen.gto", sx - 2, sy, sx + 2, sy, 0.15))
 case("a silkscreen line off the board's edge", "silkscreen", lambda: add_copper("F_Silkscreen.gto", 30, 1.0, 30, -1.0, 0.15))
 case("silkscreen lines 0.1 mm wide", "silkscreen", lambda: thin("F_Silkscreen.gto", 0.15, 0.10))
+case("a solder-side silkscreen line across a pad", "bottom silkscreen",
+     lambda: add_copper("B_Silkscreen.gbo", sx - 2, sy, sx + 2, sy, 0.15))
 
 # --- a file the fabricator could not read ---------------------------------------------------------------------------
 case("a copper file cut short (no end mark)", "refused", lambda: put("F_Cu.gtl", lines("F_Cu.gtl")[:200]))

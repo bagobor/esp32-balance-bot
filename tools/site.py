@@ -60,7 +60,7 @@ COPIES = [
     ("hardware/stl", "hardware/stl"),
     ("hardware/pcb/gerbers", "hardware/pcb/gerbers"),
     ("hardware/pcb/assembly", "hardware/pcb/assembly"),
-    ("hardware/pcb/balance-bot-pcb-rev4.zip", "hardware/pcb/balance-bot-pcb-rev4.zip"),
+    ("hardware/pcb/balance-bot-pcb-rev5.zip", "hardware/pcb/balance-bot-pcb-rev5.zip"),
     ("simulator", "simulator"),
     ("remote/index.html", "remote/index.html"),
     ("site/site.css", "site.css"),

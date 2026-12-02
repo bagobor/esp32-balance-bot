@@ -1,0 +1,12 @@
+(footprint "CP_Radial_D6.3mm_P2.54mm"
+	(version 20240108) (generator "balance-bot-kicad.py") (generator_version "8.0") (layer "F.Cu")
+	(property "Reference" "REF**" (at 0 -1.5 0) (layer "F.Fab") (uuid 7d71f5b6-c2d0-59fa-9c4e-64eb74b1b112) (effects (font (size 0.8 0.8) (thickness 0.12))))
+	(property "Value" "CP_Radial_D6.3mm_P2.54mm" (at 0 1.5 0) (layer "F.Fab") (uuid 9caaf1d4-00f7-5d95-9e3c-c1ccfd88775a) (effects (font (size 0.8 0.8) (thickness 0.12))))
+	(property "Footprint" "balance-bot:CP_Radial_D6.3mm_P2.54mm" (at 0 0 0) (layer "F.Fab") (hide yes) (uuid f04342a7-587b-5e34-8972-9ac0cc36f809) (effects (font (size 0.8 0.8) (thickness 0.12))))
+	(property "Datasheet" "" (at 0 0 0) (layer "F.Fab") (hide yes) (uuid 8b76c7c6-f230-54ea-8d09-57a4a413c297) (effects (font (size 0.8 0.8) (thickness 0.12))))
+	(property "Description" "" (at 0 0 0) (layer "F.Fab") (hide yes) (uuid e04a03fe-0f4a-51c4-9b98-f63031fb3f4a) (effects (font (size 0.8 0.8) (thickness 0.12))))
+	(attr through_hole)
+	(pad "1" thru_hole rect (at 0 0 0) (size 1.8 1.8) (drill 0.8) (layers "*.Cu" "*.Mask") (remove_unused_layers no) (uuid 49d694bf-7f36-5afc-9e47-20c22469fd64))
+	(pad "2" thru_hole circle (at 2.54 0 0) (size 1.8 1.8) (drill 0.8) (layers "*.Cu" "*.Mask") (remove_unused_layers no) (uuid 2fc9a224-241f-5deb-a70a-f65d2430ab1a))
+	(model "${KICAD10_3DMODEL_DIR}/Capacitor_THT.3dshapes/CP_Radial_D6.3mm_P2.50mm.step" (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))
+)

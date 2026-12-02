@@ -46,7 +46,7 @@ import params as P  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 NAME = "balance-bot"
-REV = "4"
+REV = "5"
 
 # -- the board (mm, origin at its centre, robot axes: +Y is the front) --------
 L, W = P.FAB_PCB_L, P.FAB_PCB_W
@@ -346,7 +346,7 @@ class Layout:
     def __init__(self):
         self.pads = pads()
         self.net, self.nets = nets(self.pads)
-        self.tracks, self.vias, self.holes = [], [], []
+        self.tracks, self.vias, self.holes, self.fill = [], [], [], []
         self.clear = Clearance()
         for sx in (-1, 1):                                  # mounting holes and the corners beyond them
             for sy in (-1, 1):
@@ -594,6 +594,134 @@ BIAS[("vbat", WIDTH["motor"])] = (1.0, 4.0)
 LAST = None     # the layout route_all() was working on, for a look at one it could not finish
 
 
+# ---------------------------------------------------------------------------
+# Ground fill
+# ---------------------------------------------------------------------------
+# After routing, the free board on both sides is filled with the copper of the two grounds: the
+# motors' (from the battery's minus) and the logic's (from the converter's OUT-).  Each place goes to
+# the ground whose copper is nearer.  The fill is painted with round-ended lines, one per row of the
+# fine grid, which the checks read like any other track.  It reaches the pads of its own net by four
+# thin spokes across a gap, not as one piece of copper: a pin in a solid fill takes so much heat away
+# that a beginner's iron makes a cold joint there.
+FILL_W = 0.5            # the fill is painted with lines this wide, one row of the fine grid apart
+FILL_CLEAR = 0.4        # the fill to the copper of another net
+FILL_EDGE = 1.0         # the fill to the board's edge
+THERMAL_GAP = 0.5       # the fill to a pad of its own net ...
+SPOKE_W = 0.5           # ... which it reaches by spokes this wide
+FILL_NETS = ("converter OUT-", "battery -")     # a pad of each ground that gets a fill, the logic's first
+ANTENNA_KEEP = 3.0      # no fill this near the outline of the ESP32's antenna (board.esp_antenna())
+
+
+def _depth_grid():
+    X, Y = np.meshgrid(XF, YF)
+    qx, qy = np.abs(X) - (L / 2 - CORNER_R), np.abs(Y) - (W / 2 - CORNER_R)
+    return CORNER_R - (np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0)), X, Y
+
+
+def fill(layout):
+    """Adds the ground fill and its spokes to layout.fill: [Track]."""
+    from scipy import ndimage
+    r, between = FILL_W / 2, H / 2 + 1e-6                   # between two grid points the distance can be H/2 less
+    by_name = {pad.name: k for k, pad in layout.pads.items()}
+    grounds = [layout.net[by_name[name]] for name in FILL_NETS]
+    depth, X, Y = _depth_grid()
+    ax0, ax1, ay0, ay1 = B.esp_antenna()
+    antenna = np.hypot(np.maximum(np.maximum(ax0 - X, X - ax1), 0), np.maximum(np.maximum(ay0 - Y, Y - ay1), 0))
+    base = (depth >= FILL_EDGE + r) & (antenna >= ANTENNA_KEEP + r)
+    # how far each point is from the copper of each ground, to share the board between them
+    near = {g: np.stack([ndimage.distance_transform_edt(~((layout.clear.n1[layer] == g) & (layout.clear.d1[layer] <= 0)))
+                         for layer in (0, 1)]) for g in grounds}
+    layout.fill = []
+    for n, g in enumerate(grounds):
+        others = layout.clear.of_others(g)
+        ok = (others >= FILL_CLEAR + r + between) & base[None]
+        if n == 0:                                          # the first takes the places nearer to it; the next
+            ok &= near[g] <= near[grounds[1]]               # keeps clear of what it laid
+        mine = [(k, pad) for k, pad in layout.pads.items() if layout.net[k] == g]
+        for k, pad in mine:
+            if pad.shape == "c":
+                d = np.hypot(X - pad.x, Y - pad.y) - pad.w / 2
+            else:
+                d = np.hypot(np.maximum(np.abs(X - pad.x) - pad.w / 2, 0), np.maximum(np.abs(Y - pad.y) - pad.h / 2, 0))
+            for layer in pad.layers:
+                ok[layer] &= d >= THERMAL_GAP + r + between
+        # rows of the fine grid into lines; a line of one point is left out
+        lines = []                                          # (layer, row, first column, last column)
+        for layer in (0, 1):
+            for j in range(NYF):
+                row = ok[layer, j]
+                edges = np.flatnonzero(np.diff(np.concatenate(([0], row.astype(np.int8), [0]))))
+                for i0, i1 in zip(edges[::2], edges[1::2] - 1):
+                    if i1 > i0:
+                        lines.append((layer, j, int(i0), int(i1)))
+        # pieces: lines of two neighbouring rows that overlap are one piece
+        parent = list(range(len(lines)))
+
+        def find(a):
+            while parent[a] != a:
+                parent[a] = parent[parent[a]]
+                a = parent[a]
+            return a
+        by_row = {}
+        for idx, (layer, j, i0, i1) in enumerate(lines):
+            by_row.setdefault((layer, j), []).append(idx)
+        for idx, (layer, j, i0, i1) in enumerate(lines):
+            for other in by_row.get((layer, j + 1), ()):
+                _l, _j, k0, k1 = lines[other]
+                if i0 <= k1 and k0 <= i1:
+                    parent[find(other)] = find(idx)
+        # a piece counts when a line runs along the middle of its net's copper (a track or a via) or a spoke
+        # reaches it; the rest would be copper joined to nothing
+        inside = (layout.clear.n1 == g) & (layout.clear.d1 <= -r + 1e-6)
+        live = set()
+        for idx, (layer, j, i0, i1) in enumerate(lines):
+            if inside[layer, j, i0:i1 + 1].any():
+                live.add(find(idx))
+
+        def line_at(layer, x, j):
+            for idx in by_row.get((layer, j), ()):
+                if XF[lines[idx][2]] - 1e-9 <= x <= XF[lines[idx][3]] + 1e-9:
+                    return idx
+            return None
+        # A spoke ends on the middle line of a row of the fill, which it meets square (up or down from
+        # the pad) or runs along (left or right, only from a pad on a row of the grid)
+        spokes = []
+        for k, pad in mine:
+            fi, fj = pad.x / H + 2 * CX, pad.y / H + 2 * CY
+            on_row = abs(fj - round(fj)) < 1e-6
+            for layer in pad.layers:
+                for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    if di and not on_row:
+                        continue
+                    reach = (pad.w if di else pad.h) / 2
+                    step = math.floor((fi if di else fj) + (di or dj) * reach / H) + (1 if (di or dj) > 0 else 0)
+                    while True:
+                        if di:
+                            i, j, x, y = step, int(round(fj)), XF[step] if 0 <= step < NXF else 0.0, pad.y
+                        else:
+                            i, j, x, y = int(round(fi)), step, pad.x, YF[step] if 0 <= step < NYF else 0.0
+                        if not (0 <= i < NXF and 0 <= j < NYF) or abs(x - pad.x) + abs(y - pad.y) > reach + THERMAL_GAP + FILL_W + 1.0:
+                            break
+                        off = abs(XF[i] - x) + abs(YF[j] - y)       # from the grid point the map is read at
+                        if others[layer, j, i] - off < CLEAR + SPOKE_W / 2 + between or depth[j, i] - off < EDGE + SPOKE_W / 2:
+                            break
+                        idx = line_at(layer, x, j)
+                        if idx is not None:
+                            spokes.append((layer, pad.x, pad.y, x, y))
+                            live.add(find(idx))
+                            break
+                        step += di or dj
+        for idx, (layer, j, i0, i1) in enumerate(lines):
+            if find(idx) in live:
+                layout.fill.append(Track(layer, XF[i0], YF[j], XF[i1], YF[j], FILL_W, g))
+        for layer, x0, y0, x1, y1 in spokes:
+            layout.fill.append(Track(layer, x0, y0, x1, y1, SPOKE_W, g))
+        for t in layout.fill:
+            if t.net == g:
+                layout.clear.add(t.layer, ("s", t.x0, t.y0, t.x1, t.y1, t.w / 2), g)
+    return layout.fill
+
+
 def route_all(log=None):
     global LAST
     layout = LAST = Layout()
@@ -613,6 +741,7 @@ def route_all(log=None):
             sides = "".join(sorted({"TB"[t.layer] for t in new}))
             log(f"  {cls:5s} {width:3.1f}  {length:6.1f} mm  {sides:2s} {len(layout.vias) - before[1]} vias  "
                 f"{layout.name(ta)} -> {layout.name(tb)}")
+    fill(layout)
     return layout
 
 
@@ -643,12 +772,12 @@ class Silk:
     """Outlines, which give way to the pads they cross, and texts, which are
     moved to the nearest free place."""
 
-    def __init__(self, layout):
+    def __init__(self, layout, layer=0):
         import lettering
-        self.font = lettering
+        self.font, self.layer = lettering, layer
         keep = []                                           # x, y, half w, half h, radius
         for pad in layout.pads.values():
-            if 0 in pad.layers:
+            if layer in pad.layers:
                 g = MASK + SILK_CLEAR + SILK_W / 2
                 keep.append((pad.x, pad.y, 0, 0, pad.w / 2 + g) if pad.shape == "c"
                             else (pad.x, pad.y, pad.w / 2 + g, pad.h / 2 + g, 0))
@@ -702,6 +831,8 @@ class Silk:
         strokes = self.font.strokes(text, height, SILK_W, SILK_LAND)
         if turned:
             strokes = [((-ay, ax), (-by, bx)) for (ax, ay), (bx, by) in strokes]
+        if self.layer == 1:                                 # read from below: mirrored as seen from above
+            strokes = [((-ax, ay), (-bx, by)) for (ax, ay), (bx, by) in strokes]
         w, h = self.font.width(text, height, SILK_W, SILK_LAND), height
         if turned:
             w, h = h, w
@@ -844,6 +975,49 @@ def silkscreen(layout):
     return s.lines, s.moved
 
 
+def silkscreen_bottom(layout):
+    """The bottom silkscreen, [(x0, y0, x1, y1)]: the side the pins are
+    soldered on.  Each part's outline and name are printed there as well,
+    so that whoever solders sees which pins belong to what, and the +
+    of the two capacitors."""
+    s = Silk(layout, layer=1)
+    ex0, ex1, ey0, ey1 = B.esp_body()
+    s.corners(ex0, ex1, ey0, ey1)
+    for side in B.DRIVER_COL:
+        s.corners(*B.driver_body(side))
+    s.corners(*B.imu_body())
+    s.rect(*B.CONVERTER)
+    s.rect(*B.terminal_body())
+    s.rect(*B.fuse_holder_body())
+    for ref, _value, _use, a, b, _fit in B.SMALL:
+        if ref not in B.SMD:
+            (ax, ay), (bx, by) = at(a), at(b)
+            s.circle((ax + bx) / 2, (ay + by) / 2, B.CAN_D / 2)
+    s.text("SOLDER SIDE", 1.5, 0.0, B.y(B.ESP_J3_ROW) - 3.3, reach=2.0)
+    for pin, label in zip(B.TERMINAL_PINS, TERMINAL_SILK):
+        s.text(label, 1.2, B.terminal_face(-1.5), B.POWER_PADS[pin][1], turned=True, reach=1.0)
+    fx0, fx1, fy0, fy1 = B.fuse_holder_body()
+    s.text("FUSE", 1.2, (fx0 + fx1) / 2, (fy0 + fy1) / 2, turned=True, reach=3.0)
+    s.text("ESP32", 1.5, (ex0 + ex1) / 2, (ey0 + ey1) / 2, reach=8.0)
+    y12, y17 = B.y(B.DRIVER_SIGNAL_ROW), B.y(B.DRIVER_POWER_ROW)
+    for side in B.DRIVER_COL:
+        dx0, dx1, _dy0, _dy1 = B.driver_body(side)
+        s.text(f"{side.upper()} DRIVER", 1.2, (dx0 + dx1) / 2, (y12 + y17) / 2, reach=4.0)
+        s.text(f"{side.upper()} MOTOR", 1.1, B.x(B.motor_cols(side)[0] + 1.5), B.y(B.MOTOR_ROW) + 2.2, reach=2.0)
+    ix0, ix1, iy0, iy1 = B.imu_body()
+    s.text("IMU", 1.3, (ix0 + ix1) / 2, (iy0 + iy1) / 2 - 1.0, reach=5.0)
+    s.text("LED", 1.0, B.x(B.STRIP_COL) - 2.6, B.y(B.STRIP_ROWS[1]), reach=3.0)
+    cx, cy = (B.CONVERTER[0] + B.CONVERTER[1]) / 2, (B.CONVERTER[2] + B.CONVERTER[3]) / 2
+    s.text("5V CONVERTER", 1.3, cx, cy, reach=4.0)
+    for ref, _value, _use, a, b, _fit in B.SMALL:
+        if ref not in B.SMD:
+            (ax, ay), (bx, by) = at(a), at(b)
+            away = -1 if a[0] < 12 else 1
+            s.text("+", 1.2, ax + away * 2.2, ay + (ay - by) * 0.9, reach=3.0)
+            s.text(ref, 1.0, (ax + bx) / 2 - away * 4.5, (ay + by) / 2, reach=3.0)
+    return s.lines
+
+
 # ---------------------------------------------------------------------------
 # Files
 # ---------------------------------------------------------------------------
@@ -916,12 +1090,13 @@ FILES = {       # what each file is, in the order of the list in hardware/pcb/RE
     "F_Cu.gtl": "top copper", "B_Cu.gbl": "bottom copper",
     "F_Mask.gts": "top solder mask", "B_Mask.gbs": "bottom solder mask",
     "F_Paste.gtp": "top solder paste: the pads of the surface-mount parts, for the assembler's stencil",
-    "F_Silkscreen.gto": "top silkscreen", "Edge_Cuts.gm1": "board outline",
+    "F_Silkscreen.gto": "top silkscreen", "B_Silkscreen.gbo": "bottom silkscreen: the parts' names on the side their pins are soldered on",
+    "Edge_Cuts.gm1": "board outline",
     "PTH.drl": "plated holes", "NPTH.drl": "holes without plating (the four M3 holes)",
 }
 
 
-def fabrication_files(layout, silk):
+def fabrication_files(layout, silk, silk_bottom):
     """{file name: text} for the board house."""
     copper = [Gerber("Copper,L1,Top"), Gerber("Copper,L2,Bot")]
     mask = [Gerber("Soldermask,Top", "Negative"), Gerber("Soldermask,Bot", "Negative")]
@@ -936,21 +1111,23 @@ def fabrication_files(layout, silk):
     for via in layout.vias:                                 # no mask opening: vias are covered
         for layer in (0, 1):
             copper[layer].flash(via.x, via.y, via.pad)
-    for t in layout.tracks:
+    for t in layout.tracks + layout.fill:
         copper[t.layer].line(t.x0, t.y0, t.x1, t.y1, t.w)
     mount = layout.holes[:4]
     for x, y, r in mount:
         for layer in (0, 1):
             mask[layer].flash(x, y, 2 * (r + MOUNT_MASK))
-    legend = Gerber("Legend,Top")
+    legend, legend_bottom = Gerber("Legend,Top"), Gerber("Legend,Bot")
     for line in silk:
         legend.line(*line, SILK_W)
+    for line in silk_bottom:
+        legend_bottom.line(*line, SILK_W)
     edge = Gerber("Profile,NP")
     pts = outline_points()
     for a, b in zip(pts, pts[1:]):
         edge.line(*a, *b, 0.1)
     plated = [(p.x, p.y, p.drill) for p in layout.pads.values() if p.drill] + [(v.x, v.y, v.drill) for v in layout.vias]
-    texts = [copper[0].text(), copper[1].text(), mask[0].text(), mask[1].text(), paste.text(), legend.text(), edge.text(),
+    texts = [copper[0].text(), copper[1].text(), mask[0].text(), mask[1].text(), paste.text(), legend.text(), legend_bottom.text(), edge.text(),
              drill_file(plated, True), drill_file([(x, y, 2 * r) for x, y, r in mount], False)]
     return {f"{NAME}-{name}": text for name, text in zip(FILES, texts)}
 
@@ -960,7 +1137,8 @@ def write(out, log=print):
     and as one archive for uploading.  Returns the layout."""
     layout = route_all()
     silk, moved = silkscreen(layout)
-    files = fabrication_files(layout, silk)
+    silk_bottom = silkscreen_bottom(layout)
+    files = fabrication_files(layout, silk, silk_bottom)
     folder = out / "gerbers"
     folder.mkdir(parents=True, exist_ok=True)
     for old in folder.iterdir():
@@ -977,7 +1155,8 @@ def write(out, log=print):
             z.writestr(info, text)
     length = sum(math.hypot(t.x1 - t.x0, t.y1 - t.y0) for t in layout.tracks)
     log(f"  {L:g} x {W:g} mm, 2 layers, {len(layout.pads)} pads, {len(layout.tracks)} track pieces "
-        f"({length:.0f} mm), {len(layout.vias)} vias, {len(silk)} silkscreen lines")
+        f"({length:.0f} mm), {len(layout.vias)} vias, {len(layout.fill)} pieces of ground fill, "
+        f"{len(silk)} + {len(silk_bottom)} silkscreen lines")
     log(f"  {len(files)} files in {folder}, archive {archive.name} ({archive.stat().st_size / 1000:.0f} kB)")
     return layout
 
