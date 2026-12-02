@@ -317,7 +317,7 @@ def expected():
     for _net, points in B.links():
         if not B.on_perfboard_only(points) and points not in reset:
             wires.append([rail.get(point, point) for point in points])
-    wires += [starts + goals for _net, starts, goals, _load in B.power_links()] + [list(end) for end in B.FUSE_ENDS]
+    wires += [starts + goals for _net, starts, goals, _load in B.power_links() + [B.GROUND_JOIN]] + [list(end) for end in B.FUSE_ENDS]
     for points in wires:
         for a, b in zip(points, points[1:]):
             sets.join(index[pos(a)], index[pos(b)])
@@ -554,8 +554,8 @@ def check(folder):
         thin = min(_width(s) for s in silk)
         on_pad = min((gap(silk[i], mask[j]) for i, j in _near(silk, mask, 0.4)), default=9.9)
         in_board = min(_depth(s) for s in silk)
-        rule(f"{side} silkscreen: lines >= 0.15 mm, >= 0.1 mm from every pad, >= 0.4 mm inside the edge",
-             f"{thin:.2f}, {on_pad:.2f} and {in_board:.2f} mm", thin >= 0.15 - EPS and on_pad >= 0.1 - EPS and in_board >= 0.4)
+        rule(f"{side} silkscreen: lines >= {pcb.SILK_W:g} mm, >= 0.1 mm from every pad, >= 0.4 mm inside the edge",
+             f"{thin:.2f}, {on_pad:.2f} and {in_board:.2f} mm", thin >= pcb.SILK_W - EPS and on_pad >= 0.1 - EPS and in_board >= 0.4)
     return out
 
 

@@ -280,9 +280,13 @@ def place(point):
 SWITCH_WAYS = ["M1", "M2", "M3", "RS"]          # as the board calls them
 SWITCH_PINS = ["MS1", "MS2", "MS3", "RST"]      # the driver pin each way's first pin is joined to
 SWITCH_COL = 1                                  # its first way, counted from the driver's first column: under MS1
-SWITCH_PAD = (1.3, 1.7)                         # a pad along its rows and across them
+SWITCH_PAD = (1.3, 1.1)                         # a pad along its rows and across them: short, so that the
+                                                # driver's pins beside it keep 0.555 mm of board (0.455 mm of
+                                                # solder mask) from it, enough that solder from a pin soldered
+                                                # by hand stays off it.  Its outer end is 5.0 mm from the
+                                                # switch's middle, past the tips of both switches' leads
 SWITCH_PAD_AT = 1.75 * PITCH                    # a pad's centre from the switch's middle: 4.445 mm, on the
-                                                # routing grid, the pad 0.255 mm short of the socket's pads
+                                                # routing grid
 SWITCH_BODY = (11.2, 9.8, 4.2)                  # the largest it may be: along its rows, over its leads across
                                                 # them, height with the slides
 SWITCH_PLASTIC = 6.3                            # its plastic across the rows, without the leads
@@ -384,6 +388,11 @@ def power_links():
         ("vbat", [c1p, vl, part["R3"][0]], ["IN+"], "power"),
         ("gnd", [c1m, gl, "BAT-"], ["IN-"], "power"),
     ]
+
+
+# One ground: the motors' return meets the logic's at the converter, where the two were joined
+# already (its IN- and OUT- are common).  Laid after every other track, and the fill joins them more.
+GROUND_JOIN = ("gnd", ["IN-"], ["OUT-"], "power")
 
 
 def on_perfboard_only(points):

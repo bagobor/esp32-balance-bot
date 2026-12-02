@@ -9,7 +9,12 @@ four resistors, the small capacitor and the diode surface-mount parts, so
 that an assembly service's machine can place them for little money, and
 puts a small switch under each driver in place of the solder jumpers.
 Revision 4 makes those two switches surface-mount parts as well, so that
-the machine places them too.
+the machine places them too. Revision 5 fills the free copper with ground
+and labels the solder side. Revision 6 makes the motors' and the logic's
+ground one ground, joins the fill of the two sides with stitching vias,
+widens the joins of tracks to pads (teardrops), makes the silkscreen
+lines 0.16 mm and every label at least 1 mm tall, and shortens the DIP
+switches' pads so that they keep clear of the driver's pins beside them.
 
 ![The board with all its parts soldered in and the fuse pushed in, as a 3D model](../../docs/img/pcb_3d.png)
 
@@ -21,7 +26,7 @@ less than a board that has run a robot. Order the smallest quantity first.
 
 ## Order it
 
-Upload [balance-bot-pcb-rev5.zip](balance-bot-pcb-rev5.zip) to a board
+Upload [balance-bot-pcb-rev6.zip](balance-bot-pcb-rev6.zip) to a board
 house. It holds the ten files of the [`gerbers`](gerbers) folder:
 
 | File | Contents |
@@ -71,7 +76,7 @@ The board asks little of the maker:
 | | On this board | A common standard limit |
 |---|---|---|
 | Narrowest track | 0.4 mm | 0.15 mm |
-| Smallest gap between two nets | 0.27 mm | 0.15 mm |
+| Smallest gap between two nets | 0.25 mm | 0.15 mm |
 | Smallest hole | 0.4 mm | 0.3 mm |
 | Copper around a hole | 0.2 mm | 0.13 mm |
 | Copper to the board's edge | 0.7 mm | 0.3 mm |
@@ -100,12 +105,12 @@ There are two ways to have soldering done for you, and the
 
 | File | Contents |
 |---|---|
-| [`balance-bot-bom-jlcpcb-rev5.csv`](assembly/balance-bot-bom-jlcpcb-rev5.csv) | the eight surface-mount parts with JLCPCB's stock numbers, in the columns JLCPCB's upload asks for |
-| [`balance-bot-placement-rev5.csv`](assembly/balance-bot-placement-rev5.csv) | where the machine puts each of those eight: centre, side and rotation ("pick and place", "centroid" or "CPL" file) |
-| [`balance-bot-bom-rev5.csv`](assembly/balance-bot-bom-rev5.csv) | the full parts list, all 22 parts: name on the board, quantity, maker, maker's part number, package, a note on polarity. Its columns are those of PCBWay's sample list; any spreadsheet opens it. |
-| [`balance-bot-assembly-rev5.png`](assembly/balance-bot-assembly-rev5.png) | the assembly drawing: where each part goes and which way round |
+| [`balance-bot-bom-jlcpcb-rev6.csv`](assembly/balance-bot-bom-jlcpcb-rev6.csv) | the eight surface-mount parts with JLCPCB's stock numbers, in the columns JLCPCB's upload asks for |
+| [`balance-bot-placement-rev6.csv`](assembly/balance-bot-placement-rev6.csv) | where the machine puts each of those eight: centre, side and rotation ("pick and place", "centroid" or "CPL" file) |
+| [`balance-bot-bom-rev6.csv`](assembly/balance-bot-bom-rev6.csv) | the full parts list, all 22 parts: name on the board, quantity, maker, maker's part number, package, a note on polarity. Its columns are those of PCBWay's sample list; any spreadsheet opens it. |
+| [`balance-bot-assembly-rev6.png`](assembly/balance-bot-assembly-rev6.png) | the assembly drawing: where each part goes and which way round |
 
-![The assembly drawing](assembly/balance-bot-assembly-rev5.png)
+![The assembly drawing](assembly/balance-bot-assembly-rev6.png)
 
 Left for you either way, and marked "not fitted" in the full list and the
 drawing:
@@ -149,7 +154,7 @@ part from outside that list adds a fee of its own, as does soldering pins
 by hand.
 
 To save the switches' fee, delete their line from
-`balance-bot-bom-jlcpcb-rev5.csv` before uploading it, or leave them
+`balance-bot-bom-jlcpcb-rev6.csv` before uploading it, or leave them
 unselected where JLCPCB lists the matched parts, and solder them yourself:
 their leads are 2.54 mm apart and stand out from the body, so an iron
 reaches each one.
@@ -158,8 +163,8 @@ Going by JLCPCB's help pages:
 
 1. Upload the archive and choose the board's settings as above.
 2. Add assembly: the top side, the low-cost ("economic") kind.
-3. Upload `balance-bot-bom-jlcpcb-rev5.csv` as the parts list (BOM) and
-   `balance-bot-placement-rev5.csv` as the placement (CPL) file. The
+3. Upload `balance-bot-bom-jlcpcb-rev6.csv` as the parts list (BOM) and
+   `balance-bot-placement-rev6.csv` as the placement (CPL) file. The
    stock numbers are in the column `JLCPCB Part #`; some of JLCPCB's
    pages call that column `LCSC Part #`. If the upload does not recognise
    it, point it at that column by hand.
@@ -237,7 +242,7 @@ A replacement works if it keeps to this:
 | `D1` | a Schottky diode for 1 A and 20 V or more in a SOD-123 package |
 | Sockets and pin headers | one row, 2.54 mm apart, straight; sockets about 8.5 mm high, for 0.64 mm square pins |
 | `C1`, `C2` | 100 µF, 25 V or more, no wider than 6.3 mm, leads 2.5 mm apart |
-| `S1`, `S2` | surface-mount DIP switch with 4 ways and 8 gull-wing leads 2.54 mm apart, slides on top. The pads' centres are 8.89 mm apart across the two rows and each pad is 1.7 mm long, so the leads should measure about 9.3 to 9.8 mm from tip to tip, as on the kangshen DSIC04LSGET (LCSC C3293154) and the E-Switch KAE04TGGT. No more than 11.2 mm long, 9.8 mm across over the leads and 4.2 mm high: it stands between the two socket strips, and the driver's board hangs about 11 mm above this one. A through-hole DIP switch does not fit this revision; revision 3 took one. |
+| `S1`, `S2` | surface-mount DIP switch with 4 ways and 8 gull-wing leads 2.54 mm apart, slides on top. The pads' centres are 8.89 mm apart across the two rows and each pad is 1.1 mm long (its outer end 5.0 mm from the switch's middle), so the leads should measure about 9.3 to 9.8 mm from tip to tip, as on the kangshen DSIC04LSGET (LCSC C3293154) and the E-Switch KAE04TGGT. No more than 11.2 mm long, 9.8 mm across over the leads and 4.2 mm high: it stands between the two socket strips, and the driver's board hangs about 11 mm above this one. A through-hole DIP switch does not fit this revision; revision 3 took one. |
 | `J11` | 4 screw terminals 3.5 mm apart in one row, wires going in from the side, pins for 1.2 mm holes, the body no more than 4.5 mm behind the pins and 3.1 mm in front of them |
 | `XF1` | no replacement: the four holes are those of this Keystone holder, and holders of other makers have other patterns |
 
@@ -292,14 +297,37 @@ value beside them. What is different:
 - **No wires on the solder side.** The motor supply runs on the bottom in
   2 mm tracks, the 5 V and 3.3 V supplies in 1 mm tracks, signals in
   0.4 mm.
-- **Ground fills the free copper**, on both sides: the logic's ground
-  (`GND`) and the motors' ground (`GND_PWR`) each spread into the room
-  nearest to them and stay apart, as they do in the tracks; they meet only
-  through the boards plugged in. The fill keeps 0.4 mm from other nets,
+- **One ground, filling the free copper** on both sides. The motors'
+  return still runs in its own 2 mm track from the battery's `B-` to the
+  drivers' motor ground pins, along the front, away from the ESP32 board
+  and the IMU; the logic's ground starts at the converter's `OUT-`. A 1 mm
+  track on the bottom joins the converter's `IN-` and `OUT-`, and the fill
+  joins everything else: one ground (`GND`), as the boards plugged in
+  would make it anyway, instead of two that meet through the driver
+  boards and the converter in a loop. The fill keeps 0.4 mm from other nets,
   1 mm from the edge and 3 mm from the ESP32 board's antenna. Where it
   reaches a ground pin it leaves a 0.5 mm gap around the pad and joins it
   by up to four 0.5 mm spokes (thermal relief), so the iron heats the
   pin, not the whole ground plane: every joint solders like any other.
+- **Stitching vias** join the top fill to the bottom fill: 21 vias of
+  0.4 mm, about 5 mm apart wherever both sides are ground, kept away from
+  holes and the silkscreen and covered by the mask.
+- **Teardrops**: where a track meets a round pad or a via at least 1.3
+  times its width, more lines of the track's width fan out onto the pad
+  (at 30° and 55° either side), so the join widens gradually instead of
+  narrowing to the track at the pad's edge, where a slightly off-centre
+  drill or an overheated pad would crack it. Each keeps the usual gap to
+  other nets; where there is no room, that line is left out.
+- **DIP switch pads clear of the driver's pins.** Each switch's pads are
+  1.1 mm long instead of 1.7 mm, trimmed at their outer ends (past the
+  tips of the leads), so 0.555 mm of board and 0.455 mm of solder mask lie
+  between them and the driver's header pins beside them, instead of
+  0.255 mm and 0.155 mm. One row faces the driver's `GND` and motor pins,
+  whose battery voltage a solder bridge from a hand-soldered pin would put
+  on the 3.3 V rail.
+- **Silkscreen** lines are 0.16 mm and every label at least 1 mm tall, as
+  board houses ask (the switch outlines now say `LEFT` / `DRIVER` on two
+  lines).
 - **The part names are on both sides.** The top tells where each part
   goes; the bottom, the side the pins are soldered on, repeats the
   outlines and names (`ESP32`, `LEFT DRIVER`, `RIGHT MOTOR`, `IMU`,
@@ -333,8 +361,9 @@ value beside them. What is different:
   everything on the board is behind the fuse. The wires from the battery
   plug to the block are not: keep them short.
 - **The ESP32 board's antenna** reaches about 6 mm beyond its sockets, over
-  the corner marked `ANTENNA`. Nothing stands there, and the only copper
-  under it is one track on the bottom that crosses under its front corner.
+  the corner marked `ANTENNA`. Nothing stands there and there is no copper
+  under it on either side: the nearest track is 2.5 mm from its outline,
+  the ground fill 3 mm.
 - **A switch for the driver type** under each driver, described below,
   instead of wires left out. It is surface-mount, placed with the small
   parts.
@@ -500,13 +529,13 @@ the top and on the solder side. All 48 faults are caught. Track pieces whose
 copper is there twice (drawn again by the ground fill, by another
 connection of the same net, or on the other side between the same two
 holes) change nothing when removed, and the script reports them apart. The
-ground fill's rows are not removed one by one: they overlap, so each is
-there to spare.
+ground fill's rows and the teardrops are not removed one by one: they
+overlap other copper of their net, so each is there to spare.
 
 Revision 2's files were also opened in [tracespace view](https://tracespace.io/view/),
 a Gerber viewer that shares no code with this project, which recognised
 every file as the right layer and drew both sides as this project's own
-pictures do. The files of revisions 3 to 5 come from the same writer but
+pictures do. The files of revisions 3 to 6 come from the same writer but
 **have not been opened in an outside viewer**: the board house's preview is the first
 one.
 
@@ -523,8 +552,6 @@ What has **not** been done:
   only warnings are about 200 "dangling track" ones: the ground fill is
   made of overlapping rows of track, which KiCad counts as joined only
   where one ends on another.
-- The ground fill has no stitching vias: the top and bottom fill of each
-  ground join through the ground pins' holes only.
 - The switch settings for DRV8825 and TMC2209 follow the drivers' data
   sheets and have not been tried.
 - Whether a driver sits fully in its sockets over the switch has only

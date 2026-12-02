@@ -17,10 +17,12 @@ no part goes.
 A track piece whose removal changes nothing must be copper that is there
 twice: drawn again by another connection of the same net, or on the other
 side between the same two plated holes; or it closes a loop, its two ends
-still joined by other copper of its net on the same side.  The script
+still joined by other copper of its net on the same side, or through the
+plated holes and stitching vias by the copper of both sides (the one
+ground, filled on both sides, joins many of its tracks' ends twice).  The script
 checks that as well and counts the loops apart.
-The ground fill's rows are not removed one by one: they overlap, so each
-is there to spare by design.
+The ground fill's rows and the teardrops are not removed one by one: they
+overlap other copper of their net, so each is there to spare by design.
 
 The repository's files are not touched; the faults are made in a copy.
 """
@@ -42,7 +44,7 @@ TMP = WORK / "broken"
 N = pcb.NAME + "-"
 OX, OY = pcb.L / 2, pcb.W / 2                                # the files' origin is the board's corner
 FILL = {(("F_Cu.gtl", "B_Cu.gbl")[t.layer], *(round((v + o) * 1e4) for v, o in ((t.x0, OX), (t.y0, OY), (t.x1, OX), (t.y1, OY))))
-        for t in LAYOUT.fill}                                # ground fill: rows that overlap, each one there to spare
+        for t in LAYOUT.fill + LAYOUT.teardrops}             # ground fill and teardrops: there to spare
 FILL -= {(("F_Cu.gtl", "B_Cu.gbl")[t.layer], *(round((v + o) * 1e4) for v, o in ((t.x0, OX), (t.y0, OY), (t.x1, OX), (t.y1, OY))))
          for t in LAYOUT.tracks}                             # a spoke along a track: the track is still tested
 
@@ -150,6 +152,25 @@ def joined_around(b, layer, q):
     return bool(ends[0] & ends[1])
 
 
+def joined_through(b, q):
+    """Whether the two ends of piece q are joined by the copper left on both sides, through the
+    plated holes (pins and vias): on one ground with a fill on both sides, a ground track may be."""
+    cu = b.copper[0] + b.copper[1]
+    n0 = len(b.copper[0])
+    sets = pcbcheck._Sets(len(cu))
+    for layer, off in ((0, 0), (1, n0)):
+        for i, j in pcbcheck._near(b.copper[layer], b.copper[layer], 0.02):
+            if i < j and pcbcheck.gap(b.copper[layer][i], b.copper[layer][j]) <= 1e-6:
+                sets.join(off + i, off + j)
+    for x, y, _d in b.plated:
+        here = [n for n, s_ in enumerate(cu) if s_[0] != "s" and abs(s_[1] - x) < 1e-3 and abs(s_[2] - y) < 1e-3]
+        for n in here[1:]:
+            sets.join(here[0], n)
+    ends = [{sets.find(n) for n, s_ in enumerate(cu) if pcbcheck.gap(("c", x - OX, y - OY, 0.0), s_) <= 1e-6}
+            for x, y in (q[:2], q[2:])]
+    return bool(ends[0] & ends[1])
+
+
 def piece(ls, a):
     m, n = re.match(r"X(-?\d+)Y(-?\d+)", ls[a]), re.match(r"X(-?\d+)Y(-?\d+)", ls[a + 1])
     return (int(m[1]) / 1e6, int(m[2]) / 1e6, int(n[1]) / 1e6, int(n[2]) / 1e6)
@@ -182,7 +203,7 @@ for layer in ("F_Cu.gtl", "B_Cu.gbl"):
             elif all(any(pcbcheck.gap(("c", x - OX, y - OY, 0.0), s_) <= 1e-6 for s_ in b2.copper[1 if layer.startswith("F") else 0])
                      for x, y in (q[:2], q[2:])):
                 doubled.append(q)                            # both ends are plated holes joined on the other side too
-            elif joined_around(b2, 0 if layer.startswith("F") else 1, q):
+            elif joined_around(b2, 0 if layer.startswith("F") else 1, q) or joined_through(b2, q):
                 loops.append(q)
             else:
                 quiet.append(q)
@@ -424,11 +445,11 @@ case("mask openings the pad's own size (no margin)", "solder mask", lambda: thin
 case("the mask opened over a track", "solder mask", lambda: add_flash("B_Mask.gbs", mx, my, 1.5))
 
 # --- silkscreen ----------------------------------------------------------------------------------------------------
-case("a silkscreen line across a pad", "silkscreen", lambda: add_copper("F_Silkscreen.gto", sx - 2, sy, sx + 2, sy, 0.15))
-case("a silkscreen line off the board's edge", "silkscreen", lambda: add_copper("F_Silkscreen.gto", 30, 1.0, 30, -1.0, 0.15))
-case("silkscreen lines 0.1 mm wide", "silkscreen", lambda: thin("F_Silkscreen.gto", 0.15, 0.10))
+case("a silkscreen line across a pad", "silkscreen", lambda: add_copper("F_Silkscreen.gto", sx - 2, sy, sx + 2, sy, pcb.SILK_W))
+case("a silkscreen line off the board's edge", "silkscreen", lambda: add_copper("F_Silkscreen.gto", 30, 1.0, 30, -1.0, pcb.SILK_W))
+case("silkscreen lines 0.1 mm wide", "silkscreen", lambda: thin("F_Silkscreen.gto", pcb.SILK_W, 0.10))
 case("a solder-side silkscreen line across a pad", "bottom silkscreen",
-     lambda: add_copper("B_Silkscreen.gbo", sx - 2, sy, sx + 2, sy, 0.15))
+     lambda: add_copper("B_Silkscreen.gbo", sx - 2, sy, sx + 2, sy, pcb.SILK_W))
 
 # --- a file the fabricator could not read ---------------------------------------------------------------------------
 case("a copper file cut short (no end mark)", "refused", lambda: put("F_Cu.gtl", lines("F_Cu.gtl")[:200]))

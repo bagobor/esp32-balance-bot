@@ -1,6 +1,6 @@
 # KiCad project
 
-The circuit board of [`hardware/pcb/`](../pcb/) (revision 5) as a KiCad 10
+The circuit board of [`hardware/pcb/`](../pcb/) (revision 6) as a KiCad 10
 project, for opening, checking and changing it in KiCad.
 
 | File | Contents |
@@ -23,9 +23,11 @@ hardware/cad/.venv/bin/python hardware/cad/kicad.py
 read back: make them in `board.py` or `pcb.py` and write the project again.
 
 What the board does not carry (the ESP32 board, the two drivers, the IMU
-board, the fuse) has its socket, pins or holder here. Their ground pins join
-copper the board keeps apart, so KiCad shows three ground nets: `GND_PWR`
-(motors), `GND` (logic) and `GND_SENSE`.
+board, the fuse) has its socket, pins or holder here. The board has one
+ground, `GND`: the motors' return and the logic's ground, joined by a track
+between the converter's `IN-` and `OUT-` and by the fill. The ESP32 board's
+other ground pin is copper of its own, `GND_SENSE`, for the battery reading;
+the ESP32 board joins it to `GND`, so KiCad shows two ground nets.
 
 ## Checked
 
@@ -34,8 +36,9 @@ copper the board keeps apart, so KiCad shows three ground nets: `GND_PWR`
   nothing unconnected, no parity issues. About 200 "dangling track"
   warnings remain: the ground fill's rows overlap instead of ending on each
   other, and KiCad joins tracks only at their ends. To redraw the fill as
-  KiCad zones, delete the `ground fill` group and add zones on `GND` and
-  `GND_PWR`, keeping them out of the antenna area.
+  KiCad zones, delete the `ground fill` group and add a zone on `GND` on
+  both layers, keeping it out of the antenna area. The teardrops and the
+  stitching vias are groups of their own (`teardrops`, `stitching vias`).
 - The copper, paste, silkscreen and drill files KiCad plots from this board
   (plot origin: the board's bottom-left corner, as in `hardware/pcb/`) pass
   all 20 board rules of `pcbcheck.py`. Its mask files were not compared, because
