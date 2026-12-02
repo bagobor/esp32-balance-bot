@@ -44,6 +44,7 @@ BOT_PARAMS="MOTOR_LENGTH=48 PRINT_HOLE_COMP=0.2" \
 | `board.py` | the perfboard's layout: which hole every part and every wire uses |
 | `pcb.py` | the same layout as a two-layer circuit board: pads, routed tracks, labels, and the Gerber and drill files in `hardware/pcb/` |
 | `pcbcheck.py` | reads those files back and checks them against `board.py` and the design rules; draws `pcb_top.png` and `pcb_bottom.png` |
+| `pcbassembly.py` | the parts list and the assembly drawing for ordering the board with its parts soldered in, in `hardware/pcb/assembly/`; checks every part's leads against the drill file |
 | `pcbfaults.py` | breaks a copy of the files one fault at a time to show that `pcbcheck.py` notices; run by hand, about a minute |
 | `assembly.py` | places every part in robot coordinates; assigns assembly steps and exploded-view offsets |
 | `checks.py` | STL checks, interference between all solids, clearances, fastener length rules |

@@ -8,7 +8,7 @@ assembly-guide pictures.
 
 Outputs: hardware/stl/*.stl, hardware/step/*.step, docs/img/*.png,
 simulator/robot.bin (the assembled robot as the simulator draws it) and
-hardware/pcb/ (the circuit board's fabrication files, from pcb.py).
+hardware/pcb/ (the circuit board's fabrication and assembly files, from pcb.py).
 Exit code is non-zero if a check fails.
 """
 import argparse

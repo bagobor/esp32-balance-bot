@@ -888,8 +888,9 @@ def write(out, log=print):
 
 def build(root, render=True, log=print):
     """Writes the board under `root`/hardware/pcb, reads the files back and
-    checks them, and draws the two pictures into `root`/docs/img.  Returns
-    the checks that failed, as text."""
+    checks them, draws the two pictures into `root`/docs/img and writes the
+    files for an assembled order (pcbassembly.py).  Returns the checks that
+    failed, as text."""
     import pcbcheck
     write(root / "hardware/pcb", log)
     failed = []
@@ -900,7 +901,8 @@ def build(root, render=True, log=print):
     if render:
         for path in pcbcheck.render(root / "hardware/pcb/gerbers", root / "docs/img"):
             log(f"  {path}")
-    return failed
+    import pcbassembly                          # the parts list and drawing for an assembled order
+    return failed + pcbassembly.build(root, render, log)
 
 
 def main():

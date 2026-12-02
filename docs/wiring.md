@@ -213,8 +213,9 @@ the board to the left.
 Instead of wiring a perfboard you can have the board made: two layers,
 74 × 54 mm, the same parts in the same places and no wires to solder. The
 [circuit board page](../hardware/pcb/README.md) has the files to upload,
-the settings to choose and what has been checked. Three things differ from
-the description above:
+the settings to choose and what has been checked, and the parts list and
+drawing for [ordering it with most parts soldered in](../hardware/pcb/README.md#order-it-assembled).
+Three things differ from the description above:
 
 - The 39 wires are tracks. Solder the parts in the same order and skip
   step 4.

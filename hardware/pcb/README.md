@@ -33,6 +33,13 @@ at the origin. The file endings are the ones KiCad writes, which the upload
 pages of the usual board houses sort into layers by themselves. There is no
 label layer for the bottom and no paste layer: nothing is surface mounted.
 
+The archive has **not been uploaded to a board house yet**. PCBWay's help
+pages name `.gtl`, `.gbl`, `.gts`, `.gbs` and `.gto` for copper, mask and
+labels, and separate `.drl` files for plated and unplated holes, as they
+are here; for the outline they name `.gko` and `.gml`, not the `.gm1`
+KiCad writes. If their preview shows no outline, say in the
+order's note that `balance-bot-Edge_Cuts.gm1` is the outline.
+
 Settings to choose:
 
 | | |
@@ -65,6 +72,88 @@ the bottom.
 
 The bottom is drawn as you see it with the board turned over, so left and
 right are swapped against the first picture.
+
+## Order it assembled
+
+An assembly service can also solder in the sockets, the pin headers, the
+resistors, the diode and the capacitors: 18 parts with 111 solder joints,
+all with wire leads, all on the top side. The [`assembly`](assembly) folder
+has what such an order needs on top of the archive above:
+
+| File | Contents |
+|---|---|
+| [`balance-bot-bom-rev1.csv`](assembly/balance-bot-bom-rev1.csv) | the parts list: name on the board, quantity, maker, maker's part number, package, a note on polarity. Its columns are those of PCBWay's sample list; any spreadsheet opens it. |
+| [`balance-bot-assembly-rev1.png`](assembly/balance-bot-assembly-rev1.png) | the assembly drawing: where each part goes and which way round |
+
+![The assembly drawing](assembly/balance-bot-assembly-rev1.png)
+
+The drawing is needed, not just nice to have: the board prints the names of
+the resistors, capacitors and the diode, but not `J1` to `J10` for the
+sockets and headers, so the drawing is what tells the service which strip
+goes where.
+
+Left for you, and marked "not fitted" in both files:
+
+- the **ESP32 board** and the two **drivers**, which plug into the sockets
+- the **IMU** and the **5 V converter**. Both are small boards sold without
+  a maker's part number, which a service cannot buy reliably, and the
+  converter has to be set to 5.0 V before it goes in. The IMU is soldered
+  flat onto the pin header `J10`.
+- the two **battery wires**, and cutting the [jumpers](#jumpers-for-the-driver-type)
+
+At [PCBWay](https://www.pcbway.com/), going by their help pages:
+
+1. Upload the archive and choose the board's settings as above.
+2. Add assembly, with PCBWay buying the parts ("turnkey"), and give these
+   numbers where the form asks:
+
+   | | |
+   |---|---|
+   | Different parts (lines in the list) | 12 |
+   | Parts with wire leads (through-hole) | 18 |
+   | Surface-mounted parts | 0 |
+   | Solder joints | 111 |
+   | Sides with parts | one, the top |
+
+3. Upload the parts list and the drawing. There is no placement
+   ("pick and place", "centroid") file: PCBWay asks for one only for
+   surface-mounted parts, and this board has none.
+4. Put this in the note to the engineer:
+
+   > All parts are through-hole, on the top side only. Positions and
+   > polarity are in the assembly drawing. C1 and C2: + lead in the square
+   > pad. D1: cathode stripe at the square pad. R3 stands upright. Leave the
+   > holes IN+, IN-, OUT+, OUT-, BAT+ and BAT- open. Do not cut or bridge
+   > the solder jumpers M1, M2, M3 and RS.
+
+PCBWay's engineers go through the files and the parts list before the price
+is final, and write back if a part is out of stock. A replacement works if
+it keeps to this:
+
+| Part | What matters |
+|---|---|
+| Sockets and pin headers | one row, 2.54 mm apart, straight; sockets about 8.5 mm high, for 0.64 mm square pins |
+| `C1`, `C2` | 100 µF, 25 V or more, no wider than 6.3 mm, leads 2.5 mm apart |
+| `R4`, `C3` | their holes are 7.62 mm apart, so the body may be 5.5 mm long at most: a common ¼ W resistor with a 6.3 mm body does not fit lying flat |
+| `R1`, `R2`, `D1` | holes 10.16 mm apart; any ¼ W resistor fits, any 1N5819 in a DO-41 package |
+| `R3` | stands upright, any small resistor |
+
+What stands behind these files, and what does not:
+
+- [`pcbassembly.py`](../cad/pcbassembly.py) writes both files from the
+  board's layout and checks them against the written drill file: every
+  plated hole is a pin of exactly one listed part or one of the six holes
+  left open, every lead is thinner than its hole even when the hole comes
+  out 0.08 mm small (the closest are the header pins, 0.9 mm across their
+  corners in 1.0 mm holes), and every part lying flat fits between its
+  holes.
+- **No assembled board has been ordered**, and the files have not been
+  uploaded to PCBWay. Prices, the smallest order and what they charge for
+  hand-soldered parts are not on the pages this was written from.
+- Seven of the twelve part numbers were looked up at distributors, with
+  their dimensions. The other five (`PRPC003SAAN-RC`, `PRPC008SAAN-RC` and
+  the resistors of 4.7 kΩ, 330 Ω and 100 kΩ) are the same series in another
+  size or value and were not looked up one by one. Nobody checked stock.
 
 ## What is on it
 
@@ -125,6 +214,9 @@ a cut jumper is really open.
 5. the two battery wires
 6. cut the jumpers your drivers need
 
+A board [ordered assembled](#order-it-assembled) arrives with steps 1 and
+3 done.
+
 Then do the [checks before first power](../../docs/wiring.md#check-before-first-power)
 and mount the board as in the [assembly guide](../../docs/assembly.md#3-electronics).
 
@@ -176,7 +268,8 @@ above.
 
 What has **not** been done:
 
-- No board has been made, soldered or powered.
+- No board has been made, soldered or powered, by hand or by an
+  [assembly service](#order-it-assembled).
 - The files have not been through the design rule check of a PCB program
   such as KiCad, and there is no schematic or KiCad project. The checks
   above are this project's own.
@@ -190,7 +283,7 @@ The board follows `board.py`. After moving a part or a wire there, or
 changing a track width or a clearance at the top of `pcb.py`:
 
 ```sh
-hardware/cad/.venv/bin/python hardware/cad/pcb.py         # the files, the checks, the two pictures
+hardware/cad/.venv/bin/python hardware/cad/pcb.py         # the files, the checks, the pictures, the assembly files
 hardware/cad/.venv/bin/python hardware/cad/pcbfaults.py   # the checks checked, about a minute
 ```
 

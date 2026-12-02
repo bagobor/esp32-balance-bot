@@ -18,7 +18,7 @@ usual electronics and 3D-printer part shops.
 | 1 | Rocker switch KCD1, 21 × 15 mm, 2 pins | snaps into the 19.2 × 13 mm cut-out in the top shelf; rated 6 A |
 | 1 | Panel-mount DC socket, 5.5 × 2.1 mm, 12 mm thread | optional: lets the robot run from a 12 V, 3 A bench supply. Needs a second XT60 of the battery's kind ([why](../docs/wiring.md#running-from-a-bench-supply)). A 12 mm panel voltmeter fits the same hole. |
 | 1 | Inline fuse holder with 5 A fuse | |
-| 1 | Perfboard 50 × 70 mm, 24 × 18 holes, with corner holes on 46 × 66 mm | the common double-sided green one. Its corner holes are often 2 mm: drill them to 3.2 mm. Or, instead of it, the [circuit board made to order](pcb/README.md): no wires to solder, but not yet tried in a robot. |
+| 1 | Perfboard 50 × 70 mm, 24 × 18 holes, with corner holes on 46 × 66 mm | the common double-sided green one. Its corner holes are often 2 mm: drill them to 3.2 mm. Or, instead of it, the [circuit board made to order](pcb/README.md): no wires to solder, but not yet tried in a robot. It can be [ordered with the sockets, headers, resistors, diode and capacitors soldered in](pcb/README.md#order-it-assembled); then leave those out of this list. |
 | 2 | Electrolytic capacitor 100 µF, 25 V or more, up to 6.3 mm across | one across each driver's motor supply |
 | 1 | Schottky diode 1N5819 | lets USB and battery be connected together |
 | 1 | Resistor 4.7 kΩ | keeps the motors off while the ESP32 starts |
