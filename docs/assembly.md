@@ -40,8 +40,8 @@ are only 4.5 mm deep and the plate is plastic.
 
 Both lower shelves go in with their flanges pointing **up**, like trays.
 
-- The **electronics shelf** (the one with four short slots and a notch in
-  the front and back edge) goes on the lowest row of holes, just above the
+- The **electronics shelf** (the one with four slotted posts and a notch
+  in the front and back edge) goes on the lowest row of holes, just above the
   motors. Lead the motor cables up through the notches.
 - The **battery shelf** (four long strap slots and a window at one end)
   goes on the middle row. Put the window on the side where your battery
@@ -50,6 +50,12 @@ Both lower shelves go in with their flanges pointing **up**, like trays.
 Each shelf takes four M3 × 10 screws from the outside of the plates into
 the nuts in its flanges. Leave them slightly loose until both plates and
 both shelves are in, stand the frame on a flat table, then tighten.
+
+On the electronics shelf the posts end 6 mm in front of the nut pockets.
+Lay the shelf on one flange, slide a nut flat under the end of each post
+into its pocket and press it home with a screwdriver tip, then turn the
+shelf over for the other two. A nut that will not stay put can be pulled
+in with a screw from the outside.
 
 Before fitting the battery shelf, thread the two velcro straps through its
 slots. It is fiddly afterwards.
@@ -85,6 +91,8 @@ Solder the perfboard first, on the bench, following
   clears the window; if it does not, flash the ESP32 out of its socket.
 - Many perfboards have corner holes of about 2 mm. Drill them out to
   3.2 mm for the M3 screws.
+- Keep solder joints and wires 6 mm away from the corner holes. The board
+  rests on the posts there.
 - The IMU lies flat. Decide now which way is the robot's front and point
   the IMU's X arrow that way. The frame is symmetric, so either long side
   will do.
@@ -96,12 +104,13 @@ Solder the perfboard first, on the bench, following
 Do the three checks at the end of [wiring.md](wiring.md) before the board
 goes into the frame.
 
-![Perfboard on its spacers](img/step3_electronics.png)
+![Perfboard on the posts of the electronics shelf](img/step3_electronics.png)
 
-Then mount the board: an M3 × 16 screw through each corner of the board,
-through a printed spacer, through the slot in the shelf, and a nut below.
-The slots let the board shift a few millimetres to match its holes. Plug
-in the motors, left motor to the left driver.
+Then mount the board. It stands on the four posts of the shelf: an
+M3 × 16 screw through each corner of the board, down through the slot in
+the post, and a nut below the shelf. The slots let the board shift a few
+millimetres to match its holes. Plug in the motors, left motor to the left
+driver.
 
 ## 4. Battery and top shelf
 

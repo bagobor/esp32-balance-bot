@@ -80,9 +80,10 @@ you do.
 **Holes too tight.** Set `PRINT_HOLE_COMP`, for example to `0.2`. It is added to
 the diameter of every printed screw hole, to the nut pockets, to the wheel's
 shaft bore and to the switch and jack cut-outs. For one kind of hole only, change `M3_CLEAR_D` (plates and flanges),
-`M3_CLOSE_D` (wheel clamp, PCB spacers), `NUT_POCKET_AF` (nut pockets) or
+`M3_CLOSE_D` (wheel clamp), `NUT_POCKET_AF` (nut pockets) or
 `BORE_D` and `BORE_FLAT` (wheel bore).
 
 **Other board or battery.** `PCB_HOLE_DX` and `PCB_HOLE_DY` set the hole pattern
-in the electronics shelf. `BATT_L`, `BATT_W` and `BATT_H` set the battery used
+in the electronics shelf, `PCB_POST_H` how high its posts hold the board above
+the tray. `BATT_L`, `BATT_W` and `BATT_H` set the battery used
 for the checks, and `SHELF_BATT_Z` moves the battery shelf.

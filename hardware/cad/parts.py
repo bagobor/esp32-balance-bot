@@ -91,12 +91,17 @@ def _shelf_base():
 
 
 def shelf_electronics():
+    """The board stands on four posts.  Each has a slot through it and the
+    tray, so the board can shift along X to match its holes."""
     s = _shelf_base()
+    top = P.SHELF_T + P.PCB_POST_H
+    wall = (P.PCB_POST_W - P.PCB_SLOT_W) / 2
     for sx in (-1, 1):
         for sy in (-1, 1):
-            slot = (cq.Workplane("XY").slot2D(P.PCB_SLOT_L, P.PCB_SLOT_W + C).extrude(P.SHELF_T)
-                    .translate((sx * P.PCB_HOLE_DX / 2, sy * P.PCB_HOLE_DY / 2, 0)))
-            s = s.cut(slot)
+            at = (sx * P.PCB_HOLE_DX / 2, sy * P.PCB_HOLE_DY / 2, 0)
+            post = cq.Workplane("XY").slot2D(P.PCB_SLOT_L + 2 * wall, P.PCB_POST_W).extrude(top)
+            slot = cq.Workplane("XY").slot2D(P.PCB_SLOT_L, P.PCB_SLOT_W + C).extrude(top)
+            s = s.union(post.translate(at)).cut(slot.translate(at))
     # motor-cable notches, open to the front and back edges
     hd = P.SHELF_DEPTH / 2
     for sy in (-1, 1):
@@ -193,14 +198,6 @@ def tire():
     return t.cut(cutter)
 
 
-# ---------------------------------------------------------------------------
-# 5. PCB spacer
-# ---------------------------------------------------------------------------
-def pcb_spacer():
-    return (cq.Workplane("XY").circle(P.SPACER_OD / 2).circle((P.SPACER_ID + C) / 2)
-            .extrude(P.SPACER_H))
-
-
 # name -> (builder, quantity, material, print note)
 PRINTED = {
     "side_plate": (side_plate, 2, "PLA/PETG", "flat on the bed, no supports"),
@@ -209,5 +206,4 @@ PRINTED = {
     "shelf_top": (shelf_top, 1, "PLA/PETG", "plate on the bed, flanges up, no supports"),
     "wheel": (wheel, 2, "PLA/PETG", "outboard face on the bed, hub boss up, no supports"),
     "tire": (tire, 2, "TPU 95A", "flat, no supports"),
-    "pcb_spacer": (pcb_spacer, 4, "PLA/PETG", "upright, no supports"),
 }

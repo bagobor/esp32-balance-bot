@@ -37,7 +37,7 @@ def build():
             items.append(Item(name if i == 0 else f"{name}.{i}", part, place(shape, **frame),
                               family, kind, step, explode))
 
-    side_plate, wheel, tire, spacer = parts.side_plate(), parts.wheel(), parts.tire(), parts.pcb_spacer()
+    side_plate, wheel, tire = parts.side_plate(), parts.wheel(), parts.tire()
     m3x8, m3x10 = f"M3x{P.MOTOR_SCREW_LENGTH:g} screw", f"M3x{P.SHELF_SCREW_LENGTH:g} screw"
     m3_pcb, m3_clamp = f"M3x{P.PCB_SCREW_LENGTH:g} screw", f"M3x{P.CLAMP_SCREW_LENGTH:g} screw"
     xi, xo = P.PLATE_INNER_X, P.PLATE_OUTER_X
@@ -63,12 +63,13 @@ def build():
 
         nut_x = s * (P.SHELF_L / 2 - P.FLANGE_T + P.NUT_POCKET_DEPTH)   # pocket floor
         for name, _, _, hole_z, step, dz in shelves:
+            pull = 4.5 if name == "shelf_electronics" else 14   # exploded view: its board posts stand further in
             for sy in (-1, 1):
                 y = sy * P.SHELF_HOLE_Y
                 add(f"{name}_screw_{side}{sy}", m3x10, V.screw(P.SHELF_SCREW_LENGTH), "fastener", step,
                     (s * 85, 0, dz), origin=(s * xo, y, hole_z), **out)
                 add(f"{name}_nut_{side}{sy}", "M3 nut", V.nut(), "fastener", step,
-                    (-s * 14, 0, dz), origin=(nut_x, y, hole_z), z=(-s, 0, 0), x=(0, 1, 0))
+                    (-s * pull, 0, dz), origin=(nut_x, y, hole_z), z=(-s, 0, 0), x=(0, 1, 0))
 
         # wheel: local Z runs from the outboard face inwards, D flat (local +Y) up
         wf = dict(z=(-s, 0, 0), x=(0, -s, 0))
@@ -87,10 +88,8 @@ def build():
         add(name, name, shape, "printed", step, (0, 0, dz), **frame)
 
     # electronics
-    z_tray = P.SHELF_ELEC_Z + P.SHELF_T
     for j, (sx, sy) in enumerate(((-1, -1), (1, -1), (-1, 1), (1, 1))):
         x, y = sx * P.PCB_HOLE_DX / 2, sy * P.PCB_HOLE_DY / 2
-        add(f"pcb_spacer_{j}", "pcb_spacer", spacer, "printed", 3, (0, 0, 26), origin=(x, y, z_tray))
         add(f"pcb_screw_{j}", m3_pcb, V.screw(P.PCB_SCREW_LENGTH), "fastener", 3, (0, 0, 64),
             origin=(x, y, P.PCB_Z + P.PCB_T))
         add(f"pcb_nut_{j}", "M3 nut", V.nut(), "fastener", 3, (0, 0, 2),

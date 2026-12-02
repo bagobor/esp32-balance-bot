@@ -14,7 +14,7 @@ The repository holds everything:
 | | |
 |---|---|
 | [Parts list](hardware/BOM.md) | what to buy and what to print |
-| [3D models](hardware/stl) | seven printable parts, no supports, fit a 180 mm bed; [STEP](hardware/step) and the [CadQuery source](hardware/cad) included |
+| [3D models](hardware/stl) | six printable parts, no supports, fit a 180 mm bed; [STEP](hardware/step) and the [CadQuery source](hardware/cad) included |
 | [Assembly guide](docs/assembly.md) | five illustrated steps |
 | [Wiring](docs/wiring.md) | pin table, driver settings, power |
 | [Firmware](docs/firmware.md) | flashing, first start, safety behaviour |

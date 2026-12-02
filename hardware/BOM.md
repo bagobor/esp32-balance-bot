@@ -53,12 +53,11 @@ support material. The largest is 160 × 64 mm, so a 180 mm bed is enough.
 | Qty | File | Material | Notes |
 |---|---|---|---|
 | 2 | `side_plate.stl` | PETG or PLA | 4 walls, 30 % infill or more. These carry the motors. |
-| 1 | `shelf_electronics.stl` | PETG or PLA | |
+| 1 | `shelf_electronics.stl` | PETG or PLA | the four posts for the board are part of it |
 | 1 | `shelf_battery.stl` | PETG or PLA | |
 | 1 | `shelf_top.stl` | PETG or PLA | printed flanges up like the other two, fitted flanges down |
 | 2 | `wheel.stl` | PETG or PLA | 4 walls so the hub around the shaft is solid |
 | 2 | `tire.stl` | TPU 95A | 3 walls, no infill needed. Slow, 20–25 mm/s. |
-| 4 | `pcb_spacer.stl` | any | |
 
 0.2 mm layers and a 0.4 mm nozzle throughout. Roughly 250 g of PETG or PLA
 and 40 g of TPU. PETG is the better choice for the side plates: stepper

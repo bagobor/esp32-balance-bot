@@ -41,14 +41,11 @@ def plate_scene():
         if label:
             labels.append((label, (x, y, b.zmax), dxy))
 
-    side, wheel, tire, spacer = parts.side_plate(), parts.wheel(), parts.tire(), parts.pcb_spacer()
+    side, wheel, tire = parts.side_plate(), parts.wheel(), parts.tire()
 
-    ox, oy = plate(0, 1)                                   # back left: side plates + spacers
+    ox, oy = plate(0, 1)                                   # back left: side plates
     put(side, "printed", ox + 40, oy + 90, "side_plate  \u00d72", dxy=(0, -215))
     put(side, "printed", ox + 112, oy + 90)
-    for k in range(4):
-        put(spacer, "printed", ox + 162, oy + 30 + 16 * k, "pcb_spacer  \u00d74" if k == 3 else None,
-            dxy=(30, -70))
 
     ox, oy = plate(1, 1)                                   # back right: the three shelves
     put(parts.shelf_electronics(), "printed", ox + 56, oy + 38, "shelf_electronics", dxy=(-40, 80))
@@ -73,7 +70,6 @@ def exploded_callouts(items):
         (f"side_plate  \u00d7{counts['side_plate']}", "side_plate_L", (0.5, 1.0, 0.0), (20, 60)),
         ("NEMA 17 motor  \u00d72", "motor_R", (0.6, 1.0, 0.0), (-40, 75)),
         ("shelf_electronics", "shelf_electronics", (1.0, 1.0, 0.5), (-75, -5)),
-        (f"pcb_spacer  \u00d7{counts['pcb_spacer']}", "pcb_spacer_3", (1.0, 0.5, 0.5), (-60, 0)),
         ("perfboard + electronics", "perfboard", (1.0, 1.0, 1.0), (-60, -20)),
         ("shelf_battery", "shelf_battery", (1.0, 1.0, 0.5), (-55, 30)),
         ("3S battery + 2 velcro straps", "battery", (1.0, 1.0, 0.6), (-60, -10)),

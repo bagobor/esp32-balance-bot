@@ -127,7 +127,9 @@ def design_rules():
     """Relations that must hold for the parts to go together.  (text, value, ok)"""
     wall = P.FLANGE_T - P.NUT_POCKET_DEPTH
     shelf_stack = P.PLATE_T + P.SHELF_GAP_TOTAL / 2 + wall + P.M3_NUT_H
-    pcb_stack = P.PCB_T + P.SPACER_H + P.SHELF_T + P.M3_NUT_H
+    pcb_stack = P.PCB_T + P.PCB_POST_H + P.SHELF_T + P.M3_NUT_H
+    post_end = P.PCB_HOLE_DX / 2 + P.PCB_SLOT_L / 2 + (P.PCB_POST_W - P.PCB_SLOT_W) / 2
+    nut_room = P.SHELF_L / 2 - P.FLANGE_T - post_end      # to drop a shelf nut into its pocket
     motor_thread = P.MOTOR_SCREW_LENGTH - P.PLATE_T
     clamp_reach = P.CLAMP_SEAT_R - P.CLAMP_SCREW_LENGTH       # tip radius with the head seated
     flat = P.SHAFT_ACROSS_FLAT - P.SHAFT_D / 2
@@ -139,8 +141,10 @@ def design_rules():
           P.PLATE_Z_MAX - P.SHELF_HOLE_Z), True),
         (f"shelf screw: plate + gap + flange wall + nut = {shelf_stack:g}, screw length",
          P.SHELF_SCREW_LENGTH, shelf_stack - 1.0 <= P.SHELF_SCREW_LENGTH <= shelf_stack + 0.3),
-        (f"PCB screw: PCB + spacer + shelf + nut = {pcb_stack:g}, screw length",
+        (f"PCB screw: PCB + post + shelf + nut = {pcb_stack:g}, screw length",
          P.PCB_SCREW_LENGTH, pcb_stack <= P.PCB_SCREW_LENGTH <= pcb_stack + 6),
+        ("room between the board posts and the flanges for the shelf nuts (nut %g thick)" % P.M3_NUT_H,
+         nut_room, nut_room >= P.M3_NUT_H + 3),
         ("motor screw thread engagement (max usable %g)" % P.MOTOR_THREAD_DEPTH, motor_thread,
          2.5 <= motor_thread <= P.MOTOR_THREAD_DEPTH),
         ("shaft length inside the wheel hub", P.SHAFT_ENGAGEMENT, P.SHAFT_ENGAGEMENT >= 10),
