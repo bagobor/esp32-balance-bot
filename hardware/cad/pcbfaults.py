@@ -8,7 +8,11 @@ The faults: every track piece taken away in turn, a track across every pair
 of neighbouring pins of two nets, a track stopping just short of the next
 pin, tracks and pads made too thin, holes moved, missing, added or drilled
 the wrong size, copper to the edge, a broken or resized outline, solder mask
-opened or closed in the wrong place, silkscreen on a pad, files cut short.
+opened or closed in the wrong place, silkscreen on a pad, files cut short;
+and for the parts a machine places and the switches: a track across each
+part's two pads and across each way of each switch, a pad of the wrong
+size, missing or drilled through, solder paste missing, too large or where
+no part goes.
 
 A track piece whose removal changes nothing must be copper that is there
 twice: drawn again by another connection of the same net, or on the other
@@ -171,7 +175,8 @@ for layer in ("F_Cu.gtl", "B_Cu.gbl"):
 names, groups = pcbcheck.expected()
 net = {k: n for n, g in enumerate(groups) for k in g}
 ox, oy = OX, OY
-keys = sorted(names)
+surface = pcbcheck.surface_pads()
+keys = sorted(k for k in names if k not in surface)        # the pins in holes; the parts on pads have their own faults below
 pairs = [(p, q) for i, p in enumerate(keys) for q in keys[i + 1:]
          if abs(abs(p[0] - q[0]) + abs(p[1] - q[1]) - 2.54) < 0.01 and net[p] != net[q]]
 print(f"{len(pairs)} pairs of neighbouring pins on different nets")
@@ -211,7 +216,7 @@ def thin(name, old, new):
     put(name, ls)
 
 
-case("the 0.3 mm jumper necks drawn 0.2 mm wide", "narrowest track", lambda: thin("F_Cu.gtl", 0.3, 0.2))
+case("the 0.4 mm tracks drawn 0.25 mm wide (top)", "narrowest track", lambda: thin("F_Cu.gtl", 0.4, 0.25))
 case("the 0.4 mm tracks drawn 0.25 mm wide (bottom)", "narrowest track", lambda: thin("B_Cu.gbl", 0.4, 0.25))
 
 
@@ -294,6 +299,60 @@ mx, my = (int(ma[1]) + int(mb[1])) / 2e6, (int(ma[2]) + int(mb[2])) / 2e6
 case("an extra plated hole through the middle of a track", "hole", lambda: add_hole("PTH.drl", mx, my))
 case("an extra not plated hole through the middle of a track", "hole", lambda: add_hole("NPTH.drl", mx, my))
 
+# --- the parts a machine places, and the switches -------------------------------------------------------------------
+def across(what, ends, layers):
+    """A 0.4 mm track between each pair of `ends` in turn: every one must be noticed as a wrong connection."""
+    for layer in layers:
+        quiet = 0
+        for label, p, q in ends:
+            fresh()
+            add_copper(layer, p[0] + ox, p[1] + oy, q[0] + ox, q[1] + oy, 0.4)
+            if not any("connections" in x for x in failed()):
+                quiet += 1
+                print("    short not noticed", layer, label)
+        results.append((f"{layer}: {what}, {len(ends)} places", "connections", quiet == 0, []))
+        print(("caught " if not quiet else "MISSED ") + f"{layer}: {what}, {len(ends)} places, {quiet} not noticed")
+
+
+across("a track across the two pads of each surface-mount part",
+       [(ref, *pcb.B.smd_pads(ref)[:2]) for ref in pcb.B.SMD], ("F_Cu.gtl",))
+across("a track across each way of each switch (the way closed for good)",
+       [(f"{side} {way}", pcb.at(a), pcb.at(b)) for side in pcb.B.DRIVER_COL for way, a, b in pcb.B.switch_holes(side)],
+       ("F_Cu.gtl", "B_Cu.gbl"))
+
+
+def resize(name, old, new):
+    """The rectangular aperture `old` (w, h) becomes `new`."""
+    ls = lines(name)
+    was, now = (f"R,{w:.6f}X{h:.6f}*%" for w, h in (old, new))
+    hit = [n for n, l in enumerate(ls) if l.startswith("%ADD") and l.endswith(was)]
+    assert hit, (name, old)
+    ls[hit[0]] = ls[hit[0]].replace(was, now)
+    put(name, ls)
+
+
+def drop_at(name, x, y):
+    ls = lines(name)
+    hit = [n for n, fx, fy, _a in flashes(name) if abs(fx - x - ox) < 1e-3 and abs(fy - y - oy) < 1e-3]
+    assert hit, (name, x, y)
+    del ls[hit[0]]
+    put(name, ls)
+
+
+chip = pcb.B.smd_pads("R1")
+(c0x, c0y), chip_size = chip[0], chip[2]
+case("the chip resistors' pads 0.9 mm wide instead of 1.2", "surface-mount parts",
+     lambda: resize("F_Cu.gtl", chip_size, (0.9, chip_size[1])))
+case("one pad of R1 missing", "surface-mount parts", lambda: drop_at("F_Cu.gtl", c0x, c0y))
+case("a pad of R1 on the bottom as well", "surface-mount parts", lambda: add_flash("B_Cu.gbl", c0x + ox, c0y + oy, 1.2))
+case("a plated hole through a pad of R1", "surface-mount parts", lambda: add_hole("PTH.drl", c0x + ox, c0y + oy))
+case("a via's hole 0.2 mm beside a pad of R1", "surface-mount parts",
+     lambda: add_hole("PTH.drl", c0x + ox, c0y + oy + chip_size[1] / 2 + 0.2 + 0.2))
+case("no solder paste on one pad of R1", "solder paste", lambda: drop_at("F_Paste.gtp", c0x, c0y))
+case("solder paste on a pin's pad, where no part is placed", "solder paste", lambda: add_flash("F_Paste.gtp", sx, sy, 1.0))
+case("solder paste openings larger than the chips' pads", "solder paste",
+     lambda: resize("F_Paste.gtp", chip_size, (chip_size[0] + 0.3, chip_size[1] + 0.3)))
+
 # --- edge and outline -----------------------------------------------------------------------------------------------
 fresh()
 edge_pad = min(pads, key=lambda p: p[1])
@@ -353,6 +412,7 @@ def lose(name):
 
 
 case("the bottom copper file missing", "refused", lambda: lose("B_Cu.gbl"))
+case("the solder paste file missing", "refused", lambda: lose("F_Paste.gtp"))
 
 print()
 missed = [r for r in results if not r[2]]

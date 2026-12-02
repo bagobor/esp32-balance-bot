@@ -1,0 +1,7 @@
+Comment,Designator,Footprint,JLCPCB Part #
+"Schottky diode 1 A 40 V, SOD-123",D1,SOD-123,C8598
+"Resistor 4.7 kohm 1 %, 0805",R1,0805,C17673
+"Resistor 330 ohm 1 %, 0805",R2,0805,C17630
+"Resistor 100 kohm 1 %, 0805",R3,0805,C149504
+"Resistor 22 kohm 1 %, 0805",R4,0805,C17560
+"Ceramic capacitor 100 nF 50 V X7R, 0805",C3,0805,C49678

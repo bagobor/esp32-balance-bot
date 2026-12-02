@@ -1,0 +1,22 @@
+Item #,Designator,Qty,Manufacturer,Mfg Part #,Description / Value,Package/Footprint,Type,Your Instructions / Notes
+1,D1,1,JSCJ,B5819W,"Schottky diode 1 A 40 V, SOD-123",SOD-123,SMD,"Top side. LCSC C8598; polarised: bar (cathode) to the left, as the bar on the board"
+2,R1,1,UNI-ROYAL,0805W8F4701T5E,"Resistor 4.7 kohm 1 %, 0805",0805,SMD,Top side. LCSC C17673
+3,R2,1,UNI-ROYAL,0805W8F3300T5E,"Resistor 330 ohm 1 %, 0805",0805,SMD,Top side. LCSC C17630
+4,R3,1,UNI-ROYAL,0805W8F1003T5E,"Resistor 100 kohm 1 %, 0805",0805,SMD,Top side. LCSC C149504
+5,R4,1,UNI-ROYAL,0805W8F2202T5E,"Resistor 22 kohm 1 %, 0805",0805,SMD,Top side. LCSC C17560
+6,C3,1,YAGEO,CC0805KRX7R9BB104,"Ceramic capacitor 100 nF 50 V X7R, 0805",0805,SMD,Top side. LCSC C49678
+7,"J1,J2",2,Sullins Connector Solutions,PPTC221LFBN-RC,"Socket strip 1 x 22, 2.54 mm, straight, 8.5 mm high","1 x 22, 2.54 mm pitch",Thru-hole,"Top side. J1: socket for the ESP32 board, its header J1; J2: socket for the ESP32 board, its header J3"
+8,"J3,J4,J5,J6",4,Sullins Connector Solutions,PPTC081LFBN-RC,"Socket strip 1 x 8, 2.54 mm, straight, 8.5 mm high","1 x 8, 2.54 mm pitch",Thru-hole,"Top side. J3: socket for the left driver, signal side; J4: socket for the left driver, motor side; J5: socket for the right driver, signal side; J6: socket for the right driver, motor side"
+9,"J7,J8",2,Sullins Connector Solutions,PRPC004SAAN-RC,"Pin header 1 x 4, 2.54 mm, straight","1 x 4, 2.54 mm pitch",Thru-hole,Top side. J7: plug of the left motor; J8: plug of the right motor
+10,J9,1,Sullins Connector Solutions,PRPC003SAAN-RC,"Pin header 1 x 3, 2.54 mm, straight","1 x 3, 2.54 mm pitch",Thru-hole,Top side. Plug of the LED strip
+11,J10,1,Sullins Connector Solutions,PRPC008SAAN-RC,"Pin header 1 x 8, 2.54 mm, straight","1 x 8, 2.54 mm pitch",Thru-hole,Top side. Long pins up: the IMU board is soldered onto them later
+12,"C1,C2",2,Panasonic,ECA-1EM101,Aluminium electrolytic capacitor 100 uF 25 V,"Radial, 6.3 x 11.2 mm, 2.5 mm lead spacing",Thru-hole,"Top side. Polarised: + lead in the square pad, marked + on the board"
+13,"S1,S2",2,CTS Electrocomponents,208-4,"DIP switch, 4 way, 2.54 mm, slides on top","DIP-8, rows 7.62 mm apart",Thru-hole,"Top side. S1: between the left driver's sockets, slide 1 at the end marked 1; solder it before those sockets, the fit is close; S2: between the right driver's sockets, slide 1 at the end marked 1; solder it before those sockets, the fit is close"
+14,J11,1,Phoenix Contact,1984633,"Screw terminal block, 4 way, 3.5 mm pitch","1 x 4, 3.5 mm pitch, horizontal",Thru-hole,Top side. Wire openings towards the board's edge
+15,XF1,1,Keystone Electronics,3557-2,"Holder for an ATO/ATC blade fuse, 30 A","4 pins, 13.5 x 3.4 mm",Thru-hole,Top side. Holder for the fuse F1; fits either way round
+,U1,0,,,"ESP32-S3-DevKitC-1, plugs into J1 and J2",,,"DNS: do not supply, do not fit"
+,U2,0,,,"left stepper driver, plugs into J3 and J4",,,"DNS: do not supply, do not fit"
+,U3,0,,,"right stepper driver, plugs into J5 and J6",,,"DNS: do not supply, do not fit"
+,U4,0,,,"MPU6050 board (GY-521), soldered onto J10 by the builder",,,"DNS: do not supply, do not fit"
+,U5,0,,,"5 V converter: holes IN+, IN-, OUT+, OUT- stay open",,,"DNS: do not supply, do not fit"
+,F1,0,,,"blade fuse ATO/ATC 5 A (Littelfuse 0287005.L), pushed into XF1 by the builder",,,"DNS: do not supply, do not fit"

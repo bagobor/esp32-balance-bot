@@ -5,8 +5,8 @@
 The board itself comes from the fabrication files in hardware/pcb/gerbers:
 its outline, every drilled hole, and the top side's copper, mask and printing
 laid over it as a picture.  On it stand simple solids for the parts of the
-parts list (pcbassembly.py), at their holes and at their makers' sizes, and
-the fuse.  A second picture adds the boards that plug in.
+parts list (pcbassembly.py), at their holes or pads and at their makers'
+sizes (the DIP switches at the largest size that fits), and the fuse.  A second picture adds the boards that plug in.
 
 Writes docs/img/pcb_3d.png and docs/img/pcb_3d_fitted.png.  The solids are
 for looking at: they are blocks and cylinders, not the makers' models.
@@ -26,8 +26,7 @@ from parts import box, cyl
 
 REPO = Path(__file__).resolve().parents[2]
 T = P.PCB_T                     # the board's top; its underside is z = 0
-SOCKET_H = 8.5                  # pin socket
-PLUG_H = 2.5                    # the plastic of a pin header
+SOCKET_H, PLUG_H = B.SOCKET_H, B.PLUG_H     # a pin socket, and the plastic of a pin header
 PIN, PIN_UP, TAIL = 0.64, 8.6, 2.6      # a header's pin, its length above the board, and what shows below
 TEXTURE_SCALE = 40              # pixels to the millimetre in the picture on the board
 
@@ -59,6 +58,21 @@ def fitted_parts():
 
     for p in pcbassembly.parts():
         kind = pcbassembly.kind_of(p)
+        if p.fit == "smd":                                  # a chip with its two metal ends, or the diode with its bar
+            (x0, x1, y0, y1), high = B.smd_body(p.ref)
+            (ax, ay), (bx, by), _size = B.smd_pads(p.ref)
+            flat = ay == by
+            add(box(x0, x1, y0, y1, T, T + high), "resistor" if p.ref.startswith("C") else "black")
+            if p.ref.startswith("D"):
+                lo = (x0 if flat else y0) + 0.3 if (ax, ay) < (bx, by) else (x1 if flat else y1) - 0.8
+                add(box(*((lo, lo + 0.5, y0, y1) if flat else (x0, x1, lo, lo + 0.5)), T + high, T + high + 0.03), "steel")
+                for ex, ey in ((ax, ay), (bx, by)):         # its leads, flat on the pads
+                    add(box(ex - 0.5, ex + 0.5, ey - 0.3, ey + 0.3, T, T + 0.15), "steel")
+            else:
+                for lo in ((x0, x1 - 0.4) if flat else (y0, y1 - 0.4)):
+                    add(box(*((lo - 0.02, lo + 0.42, y0 - 0.02, y1 + 0.02) if flat else (x0 - 0.02, x1 + 0.02, lo - 0.02, lo + 0.42)),
+                            T, T + high + 0.02), "steel")
+            continue
         xs, ys = [h[0] for h in p.holes], [h[1] for h in p.holes]
         cx, cy = sum(xs) / len(xs), sum(ys) / len(ys)
         h = B.PITCH / 2
@@ -77,26 +91,16 @@ def fitted_parts():
             add(cyl(B.CAN_D - 1.6, 0.05, (cx, cy, T + B.CAN_H), (0, 0, 1)), "steel")
             for x, y in p.holes:
                 add(_lead((x, y, -TAIL), (x, y, T), kind.lead), "steel")
-        elif p.fit == "flat":
-            (x0, y0), (x1, y1) = p.holes
-            length = math.hypot(x1 - x0, y1 - y0)
-            ux, uy = (x1 - x0) / length, (y1 - y0) / length
-            z = T + kind.across / 2
-            start = (cx - ux * kind.body / 2, cy - uy * kind.body / 2, z)
-            family = {"D1": "black", "C3": "ceramic"}.get(p.kind, "resistor")
-            add(cyl(kind.across, kind.body, start, (ux, uy, 0)).edges().fillet(0.3), family)
-            if p.kind == "D1":                              # the stripe, at the first hole
-                add(cyl(kind.across + 0.06, 0.9, (start[0] + ux * 0.5, start[1] + uy * 0.5, z), (ux, uy, 0)), "steel")
-            add(_lead((x0, y0, z), (x1, y1, z), kind.lead), "steel")
+        elif p.fit == "switch":                             # the largest body that fits, its slides at OFF and ON
+            x0, x1, y0, y1 = B.switch_body(next(side for side in B.DRIVER_COL if B.SWITCH_REF[side] == p.ref))
+            top = T + B.SWITCH_BODY[2]
+            body = box(x0, x1, y0, y1, T, top)
+            for x, _y in p.holes[::2]:
+                body = body.cut(box(x - 0.7, x + 0.7, cy - 2.0, cy + 2.0, top - 1.0, top))
+                add(box(x - 0.6, x + 0.6, cy - 0.2, cy + 1.9, top - 1.0, top + 0.6), "led")
+            add(body, "strap")
             for x, y in p.holes:
-                add(_lead((x, y, -TAIL), (x, y, z), kind.lead), "steel")
-        elif p.fit == "upright":
-            (x0, y0), (x1, y1) = p.holes
-            top = T + 0.6 + kind.body + 1.4
-            add(cyl(kind.across, kind.body, (x0, y0, T + 0.6), (0, 0, 1)).edges().fillet(0.3), "resistor")
-            add(_lead((x0, y0, -TAIL), (x0, y0, top), kind.lead), "steel")
-            add(_lead((x0, y0, top), (x1, y1, top), kind.lead), "steel")
-            add(_lead((x1, y1, -TAIL), (x1, y1, top), kind.lead), "steel")
+                add(box(x - 0.25, x + 0.25, y - 0.13, y + 0.13, -TAIL, T), "steel")
         elif p.kind == "terminal":
             x0, x1, y0, y1 = B.terminal_body()
             w = B.TERMINAL_WIRES
@@ -195,7 +199,7 @@ def build(out_dir=REPO):
     ty = B.TERMINAL_Y + 1.5 * B.TERMINAL_PITCH
     written = []
     for name, extra, caption, labels in (
-        ("pcb_3d.png", [], "The board as it comes assembled, with the fuse pushed in",
+        ("pcb_3d.png", [], "The board with all its parts soldered in and the fuse pushed in",
          [("fuse, 5 A", (B.FUSE_X, B.FUSE_Y, top_of_fuse), (-120, -140)),
           ("battery and switch", (B.TERMINAL_X, ty, T + B.TERMINAL_H), (-10, -150))]),
         ("pcb_3d_fitted.png", plugged_in(), "With the ESP32 board, the drivers, the IMU and the 5 V converter", []),

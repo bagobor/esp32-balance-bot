@@ -217,13 +217,18 @@ the board to the left.
 Instead of wiring a perfboard you can have the board made: two layers,
 82 × 54 mm, the same parts in the same places and no wires to solder. The
 [circuit board page](../hardware/pcb/README.md) has the files to upload,
-the settings to choose and what has been checked, and the parts list and
-drawing for [ordering it with most parts soldered in](../hardware/pcb/README.md#order-it-assembled).
-Four things differ from the description above:
+the settings to choose and what has been checked, and the parts lists,
+the placement file and the drawing for
+[ordering it with parts soldered in](../hardware/pcb/README.md#order-it-assembled).
+Five things differ from the description above:
 
-- The 39 wires are tracks. Solder the parts in the same order and skip
-  step 4.
-- The driver type is set by cutting solder jumpers under each driver, as
+- The 39 wires are tracks: skip step 4.
+- The four resistors, the 100 nF capacitor and the diode are small
+  surface-mount parts (size 0805 and SOD-123) and sit elsewhere than on
+  the perfboard. A board house's machine can place them for you; by hand
+  they go in first. The [circuit board page](../hardware/pcb/README.md#soldering)
+  has the order of soldering.
+- The driver type is set with a 4-way DIP switch under each driver, as
   listed [below](#stepper-drivers), not by leaving wires out.
 - The battery and the switch are screwed into a terminal block at the
   front left: battery + into `B+`, the switch's two wires into the two
@@ -251,15 +256,16 @@ Where a step-size pin is to stay open, let the wire pass its hole insulated
 instead of soldering it there.
 
 On the [board made to order](#the-board-made-to-order) these connections go
-through solder jumpers under each driver, closed as made. Cut the ones your
-driver does not want:
+through a DIP switch with four slides under each driver. Set it before the
+driver is plugged in over it:
 
 | | A4988 | DRV8825 | TMC2209 (standalone) |
 |---|---|---|---|
-| Cut | nothing | `M1` and `M2` | `M3` and `RS` |
+| Slides ON | all four | 3 and 4 | 1 and 2 |
+| Slides off | none | 1 and 2 | 3 and 4 |
 
-`M1` to `M3` are the first to the third step-size pin, `RS` is the
-RESET–SLEEP link.
+Slides 1 to 3 (`M1` to `M3` on the board) are the first to the third
+step-size pin, slide 4 (`RS`) is the RESET–SLEEP link.
 
 - **DRV8825**: with all three step-size pins at 3.3 V it would run at 1/32.
   Either wire it as in the table, or leave the wiring as for an A4988 and

@@ -205,6 +205,97 @@ POWER_NAMES = {"SW1": "switch, from the fuse", "SW2": "switch, to the motor supp
                "F1c": "fuse, switch side", "F1d": "fuse, switch side"}
 
 
+# The resistors, the small capacitor and the diode are surface-mount parts on
+# that board, on its top side, so that a machine can place them: no holes, two
+# pads each.  Size 0805 and larger, which a soldering iron still manages.  The
+# two electrolytic capacitors keep their leads and their holes of SMALL, and
+# the perfboard keeps all its parts with wire leads.
+FOOTPRINT = {       # the two pads' centres apart; a pad along that line and across it; the body along, across, high
+    "0805": (1.905, 1.2, 1.4, 2.0, 1.25, 0.5),
+    "SOD-123": (3.175, 1.1, 1.2, 2.7, 1.6, 1.1),
+}
+# Footprint, centre (mm from the board's centre) and how far the part is
+# turned, anticlockwise seen from above.  At 0 its first end (the first hole of
+# SMALL: the diode's stripe) is on the left.  The pads are all on the routing
+# grid of pcb.py.
+SMD = {
+    "D1": ("SOD-123", (-20.0025, 3.81), 0),
+    "R1": ("0805", (16.8275, 3.81), 0),
+    "R2": ("0805", (4.1275, 3.81), 0),                      # right of the strip header: its 5 V pin leaves to the left
+    "R3": ("0805", (-25.0825, 8.89), 0),
+    "R4": ("0805", (22.5425, -19.05), 0),
+    "C3": ("0805", (22.5425, -16.51), 0),
+}
+
+
+SMD_HOLES = {hole: ref for ref, _value, _use, a, b, _fit in SMALL if ref in SMD for hole in (a, b)}    # see place()
+
+
+def smd_pads(ref):
+    """The centres of a surface-mount part's two pads, first end first, and
+    the size of each pad along x and along y."""
+    footprint, (cx, cy), turn = SMD[ref]
+    apart, along, across = FOOTPRINT[footprint][:3]
+    dx, dy = {0: (1, 0), 90: (0, 1), 180: (-1, 0), 270: (0, -1)}[turn]
+    a = (round(cx - dx * apart / 2, 4), round(cy - dy * apart / 2, 4))
+    b = (round(cx + dx * apart / 2, 4), round(cy + dy * apart / 2, 4))
+    return a, b, ((along, across) if dy == 0 else (across, along))
+
+
+def smd_body(ref):
+    """(x0, x1, y0, y1) of a surface-mount part's body, and its height."""
+    footprint, (cx, cy), turn = SMD[ref]
+    along, across, high = FOOTPRINT[footprint][3:]
+    w, h = (along, across) if turn in (0, 180) else (across, along)
+    return (cx - w / 2, cx + w / 2, cy - h / 2, cy + h / 2), high
+
+
+def _small(ref):
+    return next((a, b) for r, _value, _use, a, b, _fit in SMALL if r == ref)
+
+
+def place(point):
+    """Where a wire's end is on that board, mm from its centre: a pad's name,
+    or a hole, which for a surface-mount part means the pad of that end."""
+    if isinstance(point, str):
+        return CONVERTER_PADS[point] if point in CONVERTER_PADS else POWER_PADS[point]
+    if point in SMD_HOLES:
+        ref = SMD_HOLES[point]
+        return smd_pads(ref)[0 if point == _small(ref)[0] else 1]
+    return x(point[0]), y(point[1])
+
+
+# Each driver's step-size pins and its RESET-SLEEP link go through a four-way
+# DIP switch on that board, which stands under the driver's own board between
+# its two socket strips: way 1 to 3 join the first to the third step-size pin
+# to 3.3 V, way 4 joins RESET to SLEEP.  docs/wiring.md says which ways each
+# kind of driver wants closed.  Ordinary 2.54 mm pins in holes, 7.62 mm between
+# the two rows.
+SWITCH_WAYS = ["M1", "M2", "M3", "RS"]          # as the board calls them
+SWITCH_PINS = ["MS1", "MS2", "MS3", "RST"]      # the driver pin each way's first hole is joined to
+SWITCH_ROWS = (DRIVER_SIGNAL_ROW + 1, DRIVER_POWER_ROW - 1)     # first holes beside the signal pins
+SWITCH_COL = 2                                  # its first column, counted from the driver's: the board's names
+                                                # of the driver's corner pins stay in sight beside it
+SWITCH_BODY = (12.4, 9.9, 8.5)                  # the largest that fits: along its rows, across them, height
+SWITCH_REF = {"left": "S1", "right": "S2"}       # SW1 and SW2 are the terminals of the power switch
+SOCKET_H, PLUG_H = 8.5, 2.5                     # a socket strip, and the plastic of the pin header that plugs
+                                                # into it: the driver's board is that far up
+
+
+def switch_holes(side):
+    """[(way, the hole joined to the driver's pin, the hole of the other row)]"""
+    col = DRIVER_COL[side] + SWITCH_COL
+    return [(way, (col + n, SWITCH_ROWS[0]), (col + n, SWITCH_ROWS[1])) for n, way in enumerate(SWITCH_WAYS)]
+
+
+def switch_body(side):
+    """(x0, x1, y0, y1) of the largest DIP switch that fits there."""
+    holes = switch_holes(side)
+    xc = (x(holes[0][1][0]) + x(holes[-1][1][0])) / 2
+    yc = (y(SWITCH_ROWS[0]) + y(SWITCH_ROWS[1])) / 2
+    return xc - SWITCH_BODY[0] / 2, xc + SWITCH_BODY[0] / 2, yc - SWITCH_BODY[1] / 2, yc + SWITCH_BODY[1] / 2
+
+
 def terminal_body():
     """(x0, x1, y0, y1) of the terminal block; the wires go in at terminal_face()."""
     ys = [POWER_PADS[name][1] for name in TERMINAL_PINS]
@@ -232,7 +323,7 @@ def power_links():
     """The battery's way on that board, in place of the wires links() runs
     from the battery holes: (net, where a track may start, where it ends,
     what it carries), in the order they are laid.  A point is a hole or the
-    name of a pad in POWER_PADS or CONVERTER_PADS; "motor" is the full motor
+    name of a pad in POWER_PADS or CONVERTER_PADS, see place(); "motor" is the full motor
     current, "power" the converter's input, "logic" a signal."""
     d = driver_hole
     part = {ref: (a, b) for ref, _value, _use, a, b, _fit in SMALL}
@@ -251,7 +342,7 @@ def power_links():
         ("vbat", [vl, c1p], [vr], "motor"),
         ("vbat", [vr], [c2p], "motor"),
         ("gnd", [gr], [c2m], "motor"),
-        # R3's leg first and as wide as the converter's track, which may then start from it:
+        # R3 first and as wide as the converter's track, which may then start from it:
         # two tracks of their own from C1 would close a ring around its other lead
         ("vbat", [c1p], [part["R3"][0]], "power"),
         ("vbat", [c1p, vl, part["R3"][0]], ["IN+"], "power"),

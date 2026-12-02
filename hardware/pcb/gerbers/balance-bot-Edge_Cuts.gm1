@@ -1,7 +1,7 @@
-G04 #@! TF.GenerationSoftware,esp32-balance-bot,pcb.py,2*
+G04 #@! TF.GenerationSoftware,esp32-balance-bot,pcb.py,3*
 G04 #@! TF.FileFunction,Profile,NP*
 G04 #@! TF.FilePolarity,Positive*
-G04 balance-bot rev 2: Profile,NP*
+G04 balance-bot rev 3: Profile,NP*
 %FSLAX46Y46*%
 %MOMM*%
 %LPD*%

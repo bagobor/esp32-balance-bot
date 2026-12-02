@@ -6,10 +6,12 @@ compared with
 
   - the connections board.py lists (the same list the perfboard's wire
     table is drawn from): every net joined, no two nets touching, no
-    copper joined to nothing
+    copper joined to nothing, and no copper across a switch
   - the design rules a board house asks for: distance between the copper
     of two nets, copper around each hole, board between holes, copper and
     holes to the edge, solder mask openings, silkscreen off the pads
+  - what an assembler's machine needs: the surface-mount parts' pads on
+    top, no hole in them, solder paste on them and nowhere else
   - the robot: mounting holes on the shelf's posts, room to the shelf's walls
 
 render() draws the two pictures in docs/img from the same parsed files.
@@ -25,6 +27,7 @@ import params as P
 import pcb
 
 EPS = 1e-6
+SURFACE_HOLE = 0.3      # a hole this near a surface-mount pad would draw the solder off it
 
 
 # ---------------------------------------------------------------------------
@@ -126,6 +129,7 @@ class Board:
         self.edge = [_moved(s, dx, dy) for s in self.edge]
         self.copper = [[_moved(s, dx, dy) for s in read_gerber(path(e))] for e in ("F_Cu.gtl", "B_Cu.gbl")]
         self.mask = [[_moved(s, dx, dy) for s in read_gerber(path(e))] for e in ("F_Mask.gts", "B_Mask.gbs")]
+        self.paste = [_moved(s, dx, dy) for s in read_gerber(path("F_Paste.gtp"))]
         self.silk = [_moved(s, dx, dy) for s in read_gerber(path("F_Silkscreen.gto"))]
         self.plated = [(x + dx, y + dy, d) for x, y, d in read_drill(path("-PTH.drl"))]
         self.unplated = [(x + dx, y + dy, d) for x, y, d in read_drill(path("NPTH.drl"))]
@@ -258,17 +262,29 @@ def _key(pos):
     return round(pos[0], 3), round(pos[1], 3)
 
 
+def _pos(point):
+    """Where a point of board.py is on this board: a pad's name, or a hole,
+    which for a surface-mount part stands for the pad of that end."""
+    return _key(B.place(point))
+
+
+def surface_pads():
+    """{pad position: (part, width, height)} of the surface-mount parts."""
+    out = {}
+    for ref in B.SMD:
+        a, b, (w, h) = B.smd_pads(ref)
+        out[_key(a)] = out[_key(b)] = (ref, w, h)
+    return out
+
+
 def expected():
     """({pad position: name}, [positions that are one net]) from board.py:
     the perfboard's holes and wires, with the terminal block, the fuse holder
-    and board.power_links() in place of the battery holes and their wires."""
+    and board.power_links() in place of the battery holes and their wires,
+    and a switch in each wire to a driver's step-size pins and between its
+    RESET and SLEEP: the two sides of each way are two nets."""
     battery = set(B.BATTERY_PLUS) | set(B.BATTERY_MINUS)
-
-    def pos(point):
-        if isinstance(point, str):
-            return _key(B.CONVERTER_PADS[point] if point in B.CONVERTER_PADS else B.POWER_PADS[point])
-        return _key(pcb.at(point))
-
+    pos = _pos
     names = {}
     for hole, label in B.occupied().items():
         if hole not in battery:
@@ -279,10 +295,24 @@ def expected():
         names[pos(name)] = f"converter {name}"
     for name in B.POWER_PADS:
         names[pos(name)] = B.POWER_NAMES[name]
+    wires, rail, reset = [], {}, []
+    for side in B.DRIVER_COL:
+        ways = B.switch_holes(side)
+        for (way, a, b), pin in zip(ways, B.SWITCH_PINS):
+            names[pos(a)], names[pos(b)] = f"{side} switch {way} a", f"{side} switch {way} b"
+            wires.append([B.driver_hole(side, pin), a])                 # the driver's pin to its side of the switch
+            if way == "RS":
+                wires.append([b, B.driver_hole(side, "SLP")])
+                reset.append([B.driver_hole(side, pin), B.driver_hole(side, "SLP")])
+            else:
+                rail[B.driver_hole(side, pin)] = b                      # what the perfboard wires to the pin ends here
+        wires.append([b for way, _a, b in ways if way != "RS"])
     order = sorted(names)
     index = {k: n for n, k in enumerate(order)}
     sets = _Sets(len(order))
-    wires = [points for _net, points in B.links() if not B.on_perfboard_only(points)]
+    for _net, points in B.links():
+        if not B.on_perfboard_only(points) and points not in reset:
+            wires.append([rail.get(point, point) for point in points])
     wires += [starts + goals for _net, starts, goals, _load in B.power_links()] + [list(end) for end in B.FUSE_ENDS]
     for points in wires:
         for a, b in zip(points, points[1:]):
@@ -305,6 +335,7 @@ def check(folder):
 
     b = Board(Path(folder))
     names, groups = expected()
+    surface = surface_pads()
 
     # --- the outline, and the robot it has to fit ---
     off = max(abs(pcb.edge_depth(*p)) for s in b.edge for p in ((s[1], s[2]), (s[3], s[4])))
@@ -323,12 +354,12 @@ def check(folder):
     # --- holes ---
     holes = [(x, y, d, True) for x, y, d in b.plated] + [(x, y, d, False) for x, y, d in b.unplated]
     at_hole = {_key((x, y)): d for x, y, d in b.plated}
-    missing = [names[k] for k in names if at_hole.get(k, 0) < 0.8]
+    missing = [names[k] for k in names if k not in surface and at_hole.get(k, 0) < 0.8]
     sizes = {}
     for _x, _y, d, _plated in holes:
         sizes[d] = sizes.get(d, 0) + 1
-    rule("a plated hole for every pin and lead of board.py", f"{len(names)} pads" if not missing else f"none for {missing[:3]}",
-         not missing)
+    rule("a plated hole for every pin and lead of board.py", f"{len(names) - len(surface)} pads" if not missing
+         else f"none for {missing[:3]}", not missing)
     rule("drill sizes (smallest >= 0.3 mm)", ", ".join(f"{n} x {d:g}" for d, n in sorted(sizes.items())), min(sizes) >= 0.3)
     web = min(math.hypot(p[0] - q[0], p[1] - q[1]) - p[2] / 2 - q[2] / 2
               for i, p in enumerate(holes) for q in holes[i + 1:])
@@ -365,6 +396,29 @@ def check(folder):
             sets.join(here[0], n)
             # through the hole's plating, and that on either side: a track that ends in the hole meets the pin itself
             joint[(min(here[0], n), max(here[0], n))] = 99.0
+    for k in surface:                                       # a part's end sits on the top copper there, the pad first
+        here = [n for n in at_point(*k) if shapes[n][0] == 0]
+        barrel[k] = sorted(here, key=lambda n: shapes[n][1][0] != "r")
+
+    # --- the pads of the parts a machine places ---
+    wrong = []
+    for k, (ref, w, h) in sorted(surface.items()):
+        flat = [shapes[n][1] for n in barrel[k] if shapes[n][1][0] == "r" and _key(shapes[n][1][1:3]) == k]
+        if not any(abs(2 * s[3] - w) < 1e-3 and abs(2 * s[4] - h) < 1e-3 for s in flat):
+            wrong.append(f"{ref}: no {w:g} x {h:g} mm pad at {k}")
+        if any(_key(s[1:3]) == k for s in b.copper[1] if s[0] != "s"):
+            wrong.append(f"{ref}: a pad on the bottom at {k}")
+        for x, y, d, _plated in holes:
+            if gap(("c", x, y, d / 2), ("r", *k, w / 2, h / 2)) < SURFACE_HOLE - EPS:
+                wrong.append(f"{ref}: a hole at ({x:.1f}, {y:.1f}) in or beside its pad")
+    rule(f"surface-mount parts: two pads each on the top, of the footprint's size, no hole within {SURFACE_HOLE:g} mm",
+         f"{len(surface)} pads of {len(B.SMD)} parts" if not wrong else "; ".join(wrong[:3]), not wrong)
+    wrong = [f"none on {surface[k][0]} at {k}" for k in sorted(surface)
+             if not any(s[0] == "r" and _key(s[1:3]) == k and 0.6 * surface[k][1] <= 2 * s[3] <= surface[k][1] + 1e-3
+                        and 0.6 * surface[k][2] <= 2 * s[4] <= surface[k][2] + 1e-3 for s in b.paste)]
+    wrong += [f"paste at ({s[1]:.1f}, {s[2]:.1f}), where no part is placed" for s in b.paste if _key(s[1:3]) not in surface]
+    rule("solder paste: on every pad of a surface-mount part, no larger than the pad, and nowhere else",
+         f"{len(b.paste)} openings" if not wrong else "; ".join(wrong[:3]), not wrong and len(b.paste) == len(surface))
 
     # Two pieces that only graze each other are a short between two nets, but
     # no connection within one: a net counts as joined through joints at
@@ -446,11 +500,7 @@ def check(folder):
                 return w
         return 0.0
 
-    def pad(point):
-        if isinstance(point, str):
-            return _key(B.CONVERTER_PADS[point] if point in B.CONVERTER_PADS else B.POWER_PADS[point])
-        return _key(pcb.at(point))
-
+    pad = _pos
     d = B.driver_hole
     (bat_a, _bat_b), (sw_a, _sw_b) = B.FUSE_ENDS
     motor, where = min([(narrowest(pad("BAT+"), pad(bat_a)), "BAT+ to the fuse"),

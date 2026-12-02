@@ -14,9 +14,13 @@ of the soldered wires.  What differs from the perfboard:
     block, and the fuse stands in a holder on the board, between the two:
     board.power_links() in place of the wires from the perfboard's battery
     holes.  The board is longer than the perfboard for them
+  - the resistors, the small capacitor and the diode are surface-mount parts
+    on the top side (board.SMD), which an assembler's machine places; the
+    sockets, the pin headers, the two electrolytic capacitors, the switches,
+    the terminal block and the fuse holder keep their holes
   - the step-size pins and the RESET-SLEEP link of each driver go through a
-    solder jumper, closed as made, so the three kinds of driver in
-    docs/wiring.md are a matter of cutting a jumper instead of leaving a
+    four-way DIP switch under that driver (board.switch_holes()), so the
+    three kinds of driver in docs/wiring.md are a matter of setting it instead of leaving a
     wire out
 
 There is no drawing behind this file: the tracks are routed here, on a
@@ -42,7 +46,7 @@ import params as P  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 NAME = "balance-bot"
-REV = "2"
+REV = "3"
 
 # -- the board (mm, origin at its centre, robot axes: +Y is the front) --------
 L, W = P.FAB_PCB_L, P.FAB_PCB_W
@@ -57,17 +61,18 @@ CLEAR_MIN = 0.20        # ... and checked against this
 EDGE = 0.5              # copper to the board's edge
 WEB = 0.5               # board left between two holes
 RING_MIN = 0.2          # copper around a plated hole
-TRACK_MIN = 0.3         # narrowest copper (the neck of a jumper)
+TRACK_MIN = 0.3         # narrowest copper
 MASK = 0.05             # solder mask opening beyond the pad, each side
 SILK_W = 0.15           # silkscreen line
 WIDTH = {"motor": 2.0, "power": 1.0, "logic": 0.5, "signal": 0.4, "link": 1.2}
 VIA = {"signal": (0.8, 0.4), "power": (1.2, 0.6)}        # pad, drill
+VIA_TO_PAD = 0.2        # a via's copper to a surface-mount part's pad, also of its own net: its hole would draw
+                        # the solder off the pad
 
 # drill, pad
 PAD_HEADER = (1.0, 1.6)
-PAD_LEAD = (0.8, 1.6)           # resistors, the small capacitor
+PAD_SWITCH = (0.8, 1.6)         # the DIP switches
 PAD_CAN = (0.8, 1.8)            # electrolytic capacitors
-PAD_DIODE = (1.1, 2.0)
 PAD_CONVERTER = (1.2, 2.4)
 PAD_TERMINAL = (1.2, 2.4)       # the terminal block: 0.9 mm pins
 PAD_FUSE = (1.8, 3.0)           # the fuse holder: flat pins 1.57 x 0.41.  Its maker draws 1.6 mm holes;
@@ -90,7 +95,7 @@ TURN_COST = (0.0, 0.25, 0.9)    # straight on, 45 degrees, 90 degrees
 DIRS = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]
 STEP = [1.0, math.sqrt(2.0)] * 4
 
-Pad = namedtuple("Pad", "x y drill w h shape layers name")
+Pad = namedtuple("Pad", "x y drill w h shape layers name paste")     # paste: a part is soldered onto it by machine
 Track = namedtuple("Track", "layer x0 y0 x1 y1 w net")
 Via = namedtuple("Via", "x y pad drill net")
 
@@ -106,17 +111,16 @@ def key(pos):
 # ---------------------------------------------------------------------------
 # Parts and connections
 # ---------------------------------------------------------------------------
-def jumpers():
-    """The solder jumpers under each driver, on the top layer: (label, side,
-    the driver holes it serves, pad towards the pins, other pad, pad size)."""
+def switches():
+    """The ways of the DIP switch under each driver: (way, side, the driver
+    holes it serves, its pin joined to the first of them, its other pin).
+    The other pin of a step-size way is on the driver's 3.3 V rail, that of
+    RS is joined to the driver's SLEEP pin."""
     out = []
     for side in B.DRIVER_COL:
-        for n, pin in enumerate(("MS1", "MS2", "MS3"), 1):
-            x, y = at(B.driver_hole(side, pin))
-            out.append((f"M{n}", side, [B.driver_hole(side, pin)], (x, y + 3 * G), (x, y + 5 * G), (1.5, 0.9)))
-        x, y = at(B.driver_hole(side, "RST"))
-        out.append(("RS", side, [B.driver_hole(side, "RST"), B.driver_hole(side, "SLP")],
-                    (x + G, y + 3 * G), (x + 3 * G, y + 3 * G), (0.9, 1.5)))
+        for (way, a, b), pin in zip(B.switch_holes(side), B.SWITCH_PINS):
+            holes = [B.driver_hole(side, pin)] + ([B.driver_hole(side, "SLP")] if way == "RS" else [])
+            out.append((way, side, holes, at(a), at(b)))
     return out
 
 
@@ -125,14 +129,14 @@ def pads():
     B.occupied()                                            # raises if the layout itself is wrong
     out = {}
 
-    def add(pos, kind, name, square=False, layers=(0, 1)):
+    def add(pos, kind, name, square=False, layers=(0, 1), paste=False):
         if isinstance(kind[1], tuple):                      # a surface pad: (0, (w, h))
             drill, (w, h), shape = 0.0, kind[1], "r"
         else:
             drill, w, h, shape = kind[0], kind[1], kind[1], "r" if square else "c"
         if key(pos) in out:
             raise ValueError(f"two pads at {pos}: {out[key(pos)].name} and {name}")
-        out[key(pos)] = Pad(pos[0], pos[1], drill, w, h, shape, layers, name)
+        out[key(pos)] = Pad(pos[0], pos[1], drill, w, h, shape, layers, name, paste)
 
     for pins, row, tag in ((B.ESP_J1, B.ESP_J1_ROW, "J1"), (B.ESP_J3, B.ESP_J3_ROW, "J3")):
         for i, pin in enumerate(pins):
@@ -150,15 +154,19 @@ def pads():
     for name, pos in B.POWER_PADS.items():
         add(pos, PAD_TERMINAL if name in B.TERMINAL_PINS else PAD_FUSE, B.POWER_NAMES[name],
             square=name == B.TERMINAL_PINS[0])
-    for ref, _value, _use, a, b, fit in B.SMALL:
-        kind = PAD_CAN if fit == "can" else PAD_DIODE if ref.startswith("D") else PAD_LEAD
-        add(at(a), kind, f"{ref} a", square=fit == "can" or ref.startswith("D"))
-        add(at(b), kind, f"{ref} b")
+    for ref in B.SMD:
+        a, b, size = B.smd_pads(ref)
+        add(a, (0, size), f"{ref} a", layers=(0,), paste=True)
+        add(b, (0, size), f"{ref} b", layers=(0,), paste=True)
+    for ref, _value, _use, a, b, _fit in B.SMALL:
+        if ref not in B.SMD:                                # the two electrolytic capacitors
+            add(at(a), PAD_CAN, f"{ref} a", square=True)
+            add(at(b), PAD_CAN, f"{ref} b")
     for name, pos in B.CONVERTER_PADS.items():
         add(pos, PAD_CONVERTER, f"converter {name}", square=name == "IN+")
-    for label, side, _holes, pa, pb, size in jumpers():
-        add(pa, (0, size), f"{side} jumper {label} a", layers=(0,))
-        add(pb, (0, size), f"{side} jumper {label} b", layers=(0,))
+    for way, side, _holes, pa, pb in switches():
+        add(pa, PAD_SWITCH, f"{side} switch {way} a", square=way == B.SWITCH_WAYS[0])
+        add(pb, PAD_SWITCH, f"{side} switch {way} b")
     return out
 
 
@@ -173,13 +181,10 @@ def _terminal(point):
     """The pads a wire of board.links() or board.power_links() ends on here:
     one, or the three of a driver's 3.3 V rail when the wire ends on one of
     its step-size pins."""
-    if isinstance(point, str):
-        return (key(B.CONVERTER_PADS[point] if point in B.CONVERTER_PADS else B.POWER_PADS[point]),)
-    for label, _side, holes, _pa, pb, _size in jumpers():
-        if label != "RS" and point in holes:
-            side = _side
-            return tuple(key(j[4]) for j in jumpers() if j[1] == side and j[0] != "RS")
-    return (key(at(point)),)
+    for way, side, holes, _pa, _pb in switches():
+        if way != "RS" and point in holes:
+            return tuple(key(w[4]) for w in switches() if w[1] == side and w[0] != "RS")
+    return (key(B.place(point)),)
 
 
 def wires():
@@ -197,9 +202,9 @@ def wires():
         (first if load == "motor" else rest).append((cls, WIDTH[load], ends(starts), ends(goals)))
     seen.update((wire[2], wire[3]) for wire in first + rest)
     for cls, points in B.links():
-        if cls == "link" or B.on_perfboard_only(points):    # jumpers and motor links are fixed copper
+        if cls == "link" or B.on_perfboard_only(points):    # the switches' and the motor links are fixed copper
             continue
-        for a, b in zip(points, points[1:]):
+        for n, (a, b) in enumerate(zip(points, points[1:])):
             if cls == "gnd":
                 width = WIDTH["logic"] if a in small or b in small else WIDTH["power"]
             else:
@@ -208,35 +213,40 @@ def wires():
             if ta == tb or (ta, tb) in seen or (tb, ta) in seen:
                 continue
             seen.add((ta, tb))
+            # a wire that leaves a surface-mount part's pad may as well leave the point before it on the
+            # same wire, which that pad is joined to: the pad is on the top only and soon walled in
+            if n and a in B.SMD_HOLES:
+                ta += tuple(k for k in _terminal(points[n - 1]) if k not in ta + tb)
             rest.append((cls, width, ta, tb))
 
     def reach(wire):
         return min(math.hypot(a[0] - b[0], a[1] - b[1]) for a in wire[2] for b in wire[3])
 
-    # after the motor supply the shortest first: a short track has the fewest ways to go
-    return first + sorted(rest, key=reach)
+    # after the motor supply the other wide tracks, which cannot pass between two pins, then the
+    # signals, then the 3.3 V, which is as good by a long way round; of each the shortest first: a
+    # short track has the fewest ways to go
+    return first + sorted(rest, key=lambda wire: (wire[1] < WIDTH["power"], wire[0] == "3v3", reach(wire)))
 
 
 def fixed_copper():
-    """Copper that is not routed: jumpers, the 3.3 V rail behind them, the
-    links to the motor plugs and the two pins of each end of the fuse holder.
+    """Copper that is not routed: from each driver's pins to its switch, the
+    3.3 V rail along the switch's other side, the links to the motor plugs and
+    the two pins of each end of the fuse holder.
     [(layer, x0, y0, x1, y1, width, a pad it belongs to)]"""
     out = []
     for a, b in B.FUSE_ENDS:
         for layer in (0, 1):
             out.append((layer, *B.POWER_PADS[a], *B.POWER_PADS[b], WIDTH["motor"], key(B.POWER_PADS[a])))
     for side in B.DRIVER_COL:
-        mine = [j for j in jumpers() if j[1] == side]
-        for label, _side, holes, pa, pb, _size in mine:
-            out.append((0, *pa, *pb, TRACK_MIN, key(pa)))                       # the neck to cut
-            if label == "RS":
-                for hole, pad, sx in ((holes[0], pa, 1), (holes[1], pb, -1)):
-                    x, y = at(hole)
-                    out.append((0, x, y, x, y + 2 * G, WIDTH["signal"], key(pad)))
-                    out.append((0, x, y + 2 * G, x + sx * G, y + 3 * G, WIDTH["signal"], key(pad)))
-            else:
-                out.append((0, *at(holes[0]), *pa, WIDTH["signal"], key(pa)))
-        rail = [j[4] for j in mine if j[0] != "RS"]
+        mine = [w for w in switches() if w[1] == side]
+        for way, _side, holes, pa, pb in mine:
+            # on the bottom: on top these four would close the way in between the driver's pins
+            out.append((1, *at(holes[0]), *pa, WIDTH["signal"], key(pa)))
+            if way == "RS":                                 # back to SLEEP, around the switch's last pin
+                x, y = at(holes[1])
+                turn = [pb, (x + B.PITCH, pb[1] - B.PITCH), (x + B.PITCH, y + B.PITCH), (x, y)]
+                out += [(0, *a, *b, WIDTH["signal"], key(pb)) for a, b in zip(turn, turn[1:])]
+        rail = [w[4] for w in mine if w[0] != "RS"]
         out.append((0, *rail[0], *rail[-1], WIDTH["logic"], key(rail[0])))
         for col in B.motor_cols(side):
             for layer in (0, 1):
@@ -266,13 +276,10 @@ def nets(all_pads):
     for cls, _width, ta, tb in wires():
         for k in ta[1:] + tb:
             join(ta[0], k, cls)
-    for label, _side, holes, pa, pb, _size in jumpers():
-        join(key(pa), key(pb), "link")
-        if label == "RS":
-            join(key(pa), key(at(holes[0])), "link")
+    for way, _side, holes, pa, pb in switches():           # no copper across a switch: each side a net
+        join(key(pa), key(at(holes[0])), "link")
+        if way == "RS":
             join(key(pb), key(at(holes[1])), "link")
-        else:
-            join(key(pa), key(at(holes[0])), "3v3")
     for side in B.DRIVER_COL:
         for col in B.motor_cols(side):
             join(key(at((col, B.DRIVER_POWER_ROW))), key(at((col, B.MOTOR_ROW))), "link")
@@ -362,7 +369,7 @@ class Layout:
         for layer, x0, y0, x1, y1, w, k in fixed_copper():
             self.track(layer, x0, y0, x1, y1, w, self.net[k])
             ends = [spot[p] for p in ((round(x0, 3), round(y0, 3)), (round(x1, 3), round(y1, 3))) if p in spot]
-            self.join(ends)
+            self.join([k] + ends)                           # also a piece in the middle of a longer way
 
     def root(self, k):
         while self.group[k] != k:
@@ -419,6 +426,10 @@ class Layout:
             X, Y = np.meshgrid(XF, YF)
             for hx, hy, hr in self.holes:
                 ok &= np.hypot(X - hx, Y - hy) >= hr + via[1] / 2 + WEB
+            for pad in self.pads.values():
+                if pad.paste:
+                    ok &= np.hypot(np.maximum(np.abs(X - pad.x) - pad.w / 2, 0),
+                                   np.maximum(np.abs(Y - pad.y) - pad.h / 2, 0)) >= via[0] / 2 + VIA_TO_PAD
             via_ok = ok.tolist()
 
         def node(k):
@@ -426,9 +437,14 @@ class Layout:
             return int(round(pad.x / G)) + CX, int(round(pad.y / G)) + CY
 
         # a plated hole of this net lets the track change sides for nothing
-        own = {node(k): k for k, pad in self.pads.items()
-               if self.net[k] == net and pad.drill and abs(pad.x / G - round(pad.x / G)) < 1e-6
-               and abs(pad.y / G - round(pad.y / G)) < 1e-6}
+        mine = {k: node(k) for k, pad in self.pads.items()
+                if self.net[k] == net and abs(pad.x / G - round(pad.x / G)) < 1e-6
+                and abs(pad.y / G - round(pad.y / G)) < 1e-6}
+        own = {n: k for k, n in mine.items() if self.pads[k].drill}
+        on_top = {n: k for k, n in mine.items() if not self.pads[k].drill}      # surface pads: met on the top only
+
+        def pad_at(p):
+            return own.get(p[:2]) or (on_top.get(p[:2]) if p[2] == 0 else None)
         goals, goal_nodes = set(), []
         for k in tb:
             i, j = node(k)
@@ -517,11 +533,11 @@ class Layout:
         # the pads of this net the track runs through; the last of them that its start is
         # joined to already is where it begins
         first = nearest_key(ta, path[0])
-        through = [(n, own[p[:2]]) for n, p in enumerate(path) if p[:2] in own]
+        through = [(n, pad_at(p)) for n, p in enumerate(path) if pad_at(p)]
         joined = [n for n, k in through if n and self.root(k) == self.root(first)]
         if joined:
             path = path[joined[-1]:]
-            first = own[path[0][:2]]
+            first = pad_at(path[0])
             ta = (first,)
             through = [(n - joined[-1], k) for n, k in through if n >= joined[-1]]
         self.join([first, nearest_key(tb, path[-1])] + [k for _n, k in through])
@@ -583,6 +599,11 @@ def route_all(log=None):
     global LAST
     layout = LAST = Layout()
     for cls, width, ta, tb in wires():
+        if width < WIDTH["motor"]:
+            # from wherever the copper laid so far has taken the start: the pad the wire names may be
+            # walled in by now, and the 3.3 V of a driver is nearest at its switch
+            roots = {layout.root(k) for k in ta}
+            ta += tuple(k for k in sorted(layout.pads) if k not in ta and layout.root(k) in roots)
         before = len(layout.tracks), len(layout.vias)
         laid = layout.route(cls, width, ta, tb, BIAS.get((cls, width), BIAS.get(cls, (1.0, 1.0))))
         if log and not laid:
@@ -601,8 +622,11 @@ def route_all(log=None):
 # ---------------------------------------------------------------------------
 SILK_CLEAR = 0.15       # silkscreen to a solder mask opening
 SILK_LAND = 0.2         # between two letters
-SILK_VALUE = {"C1": "100U", "C2": "100U", "D1": "1N5819", "R1": "4K7", "R2": "330R",
+SILK_VALUE = {"C1": "100U", "C2": "100U", "D1": "B5819W", "R1": "4K7", "R2": "330R",
               "R3": "100K", "R4": "22K", "C3": "100N"}
+SILK_FRAME = 0.35       # from a surface-mount part's pads to the frame drawn around them
+SILK_NAME = {"D1": (-1, 0), "R1": (1, 0), "R2": (1, 0), "R3": (0, -1), "R4": (-1, 0), "C3": (1, 0)}
+                                                            # on which side of the part its name and value stand
 
 
 def edge_depth(x, y):
@@ -729,29 +753,33 @@ def silkscreen(layout):
     fx0, fx1, fy0, fy1 = B.fuse_holder_body()
     s.rect(fx0, fx1, fy0, fy1)
 
-    inside = {}                                             # part: where its value is written, inside its outline
-    for ref, _value, _use, a, b, fit in B.SMALL:
-        (ax, ay), (bx, by) = at(a), at(b)
-        span = math.hypot(bx - ax, by - ay)
-        if fit == "can":
+    for side in B.DRIVER_COL:
+        s.rect(*B.switch_body(side))
+    for ref, _value, _use, a, b, _fit in B.SMALL:
+        if ref not in B.SMD:                                # the two electrolytic capacitors
+            (ax, ay), (bx, by) = at(a), at(b)
             s.circle((ax + bx) / 2, (ay + by) / 2, B.CAN_D / 2)
-        elif span > 1.5 * B.PITCH and ay == by:
-            m = 1.8 if ref.startswith("D") else 2.0 if span > 9 else 1.5
-            x0, x1 = min(ax, bx) + m, max(ax, bx) - m
-            s.rect(x0, x1, ay - 0.95, ay + 0.95)
-            s.outline(min(ax, bx), ay, x0, ay)
-            s.outline(x1, ay, max(ax, bx), ay)
-            shift = 0.0
-            if ref.startswith("D"):                         # the bar is the striped end
-                bar = x0 + 0.5 if ax < bx else x1 - 0.5
-                s.outline(bar, ay - 0.95, bar, ay + 0.95)
-                shift = 0.3 if ax < bx else -0.3
-            inside[ref] = ((x0 + x1) / 2 + shift, ay)
+
+    frame = {}                                              # surface-mount part: what is drawn around it
+    for ref in B.SMD:
+        (ax, ay), (bx, by), (pw, ph) = B.smd_pads(ref)
+        m = SILK_FRAME
+        x0, x1 = min(ax, bx) - pw / 2 - m, max(ax, bx) + pw / 2 + m
+        y0, y1 = min(ay, by) - ph / 2 - m, max(ay, by) + ph / 2 + m
+        s.rect(x0, x1, y0, y1)
+        if ref.startswith("D"):                             # a second line at the striped end
+            if ay == by:
+                bar = x0 - 0.3 if ax < bx else x1 + 0.3
+                s.outline(bar, y0, bar, y1)
+                x0, x1 = min(x0, bar), max(x1, bar)
+            else:
+                bar = y0 - 0.3 if ay < by else y1 + 0.3
+                s.outline(x0, bar, x1, bar)
+                y0, y1 = min(y0, bar), max(y1, bar)
+        frame[ref] = (x0, x1, y0, y1)
 
     y12, y17 = B.y(B.DRIVER_SIGNAL_ROW), B.y(B.DRIVER_POWER_ROW)
     front = B.y(B.MOTOR_ROW) + 3.0
-    for ref, (x, y) in inside.items():
-        s.text(SILK_VALUE[ref], 1.0, x, y, reach=0.5)
     # what has to be right before the board works, first
     for pin, label in zip(B.TERMINAL_PINS, TERMINAL_SILK):
         s.text(label, 1.2, B.terminal_face(-1.5), B.POWER_PADS[pin][1], turned=True, reach=1.0)    # where its wire comes in
@@ -765,13 +793,12 @@ def silkscreen(layout):
         s.text("DIR", 1.0, B.x(col + 7), y12 + 1.9, reach=1.5)
         s.text("VMOT", 1.0, B.x(col) + 0.9, y17 - 1.9, reach=1.5)
         s.text("GND", 1.0, B.x(col + 7) - 0.4, y17 - 1.9, reach=1.5)
-        for label, jside, _holes, pa, pb, size in jumpers():
-            if jside == side:
-                top = max(pa[1], pb[1]) + size[1] / 2
-                s.text(label, 1.0, (pa[0] + pb[0]) / 2, top + 1.0, reach=1.5)
-        xc = B.x(col + 3.5)
-        s.text(f"{side.upper()} DRIVER", 1.3, xc, y17 - 4.3, reach=3.0)
-        s.text("A4988", 1.0, xc, y17 - 6.2, reach=3.0)
+        for way, wside, _holes, pa, _pb in switches():      # under the switch: read before it is soldered in
+            if wside == side:
+                s.text(way, 1.0, pa[0], pa[1] + 1.9, reach=1.5)
+        bx0, bx1, by0, by1 = B.switch_body(side)
+        s.text("1", 1.2, bx0 - 1.2, (by0 + by1) / 2, reach=1.5)                # the end for the switch's lever 1
+        s.text(f"{side.upper()} DRIVER", 1.0, (bx0 + bx1) / 2, y17 - 5.0, reach=3.0)
         s.text(f"{side.upper()} MOTOR", 1.1, B.x(B.motor_cols(side)[0] + 1.5), front, reach=2.0)
     s.text("FRONT", 1.3, B.x(B.STRIP_COL), front, reach=2.0)
     for (row, pin) in zip(B.STRIP_ROWS, B.STRIP_PINS):
@@ -791,17 +818,26 @@ def silkscreen(layout):
     s.text("INT", 1.0, B.x(B.IMU_COL + 7), B.y(B.IMU_ROW) - 1.9, reach=2.5)
     s.text("MPU6050", 1.3, (ix0 + ix1) / 2, (iy0 + iy1) / 2 - 1.0, reach=5.0)
     s.text("ESP32-S3-DEVKITC-1", 1.3, ex1 - 12.0, (ey0 + ey1) / 2 - 8.0, reach=8.0)
-    # the small parts' names
-    for ref, _value, _use, a, b, fit in B.SMALL:
-        (ax, ay), (bx, by) = at(a), at(b)
-        if fit == "can":
+    # the surface-mount parts' names and values, beside them
+    for ref, (_footprint, (cx, cy), _turn) in B.SMD.items():
+        x0, x1, y0, y1 = frame[ref]
+        label = f"{ref} {SILK_VALUE[ref]}"
+        sx, sy = SILK_NAME[ref]
+        half = s.font.width(label, 1.0, SILK_W, SILK_LAND) / 2
+        s.text(label, 1.0, cx + sx * ((x1 - x0) / 2 + 0.7 + half), cy + sy * ((y1 - y0) / 2 + 1.2), reach=6.0)
+        bx0, bx1, by0, by1 = s.boxes[-1]                    # where it found room: still this part's name?
+
+        def away(other):
+            ox0, ox1, oy0, oy1 = frame[other]
+            return math.hypot(max(ox0 - bx1, bx0 - ox1, 0), max(oy0 - by1, by0 - oy1, 0))
+        if min(B.SMD, key=away) != ref:
+            raise RuntimeError(f"the silkscreen's {label!r} stands nearer to {min(B.SMD, key=away)} than to {ref}")
+    for ref, _value, _use, a, b, _fit in B.SMALL:
+        if ref not in B.SMD:
+            (ax, ay), (bx, by) = at(a), at(b)
             away = -1 if a[0] < 12 else 1                   # towards the nearer side of the board
             s.text("+", 1.2, ax + away * 2.2, ay + (ay - by) * 0.9, reach=3.0)
             s.text(f"{ref} {SILK_VALUE[ref]}", 1.0, (ax + bx) / 2 + away * 6.5, (ay + by) / 2, reach=6.0)
-        elif ref in inside:
-            s.text(ref, 1.0, min(ax, bx) - 2.2, ay, reach=4.0)
-        else:
-            s.text(f"{ref} {SILK_VALUE[ref]}", 1.0, (ax + bx) / 2, ay + 1.9, reach=6.0)
     s.text(f"ESP32 BALANCE BOT   REV {REV}", 1.5, 0.0, B.y(B.ESP_J3_ROW) - 3.3, reach=1.5)
     return s.lines, s.moved
 
@@ -877,6 +913,7 @@ def outline_points(per_corner=24):
 FILES = {       # what each file is, in the order of the list in hardware/pcb/README.md
     "F_Cu.gtl": "top copper", "B_Cu.gbl": "bottom copper",
     "F_Mask.gts": "top solder mask", "B_Mask.gbs": "bottom solder mask",
+    "F_Paste.gtp": "top solder paste: the pads of the surface-mount parts, for the assembler's stencil",
     "F_Silkscreen.gto": "top silkscreen", "Edge_Cuts.gm1": "board outline",
     "PTH.drl": "plated holes", "NPTH.drl": "holes without plating (the four M3 holes)",
 }
@@ -886,7 +923,10 @@ def fabrication_files(layout, silk):
     """{file name: text} for the board house."""
     copper = [Gerber("Copper,L1,Top"), Gerber("Copper,L2,Bot")]
     mask = [Gerber("Soldermask,Top", "Negative"), Gerber("Soldermask,Bot", "Negative")]
+    paste = Gerber("Paste,Top")
     for pad in layout.pads.values():
+        if pad.paste:                                       # the pad's own size: the assembler shrinks it for the stencil
+            paste.flash(pad.x, pad.y, pad.w, pad.h)
         for layer in pad.layers:
             round_ = pad.shape == "c"
             copper[layer].flash(pad.x, pad.y, pad.w, None if round_ else pad.h)
@@ -908,7 +948,7 @@ def fabrication_files(layout, silk):
     for a, b in zip(pts, pts[1:]):
         edge.line(*a, *b, 0.1)
     plated = [(p.x, p.y, p.drill) for p in layout.pads.values() if p.drill] + [(v.x, v.y, v.drill) for v in layout.vias]
-    texts = [copper[0].text(), copper[1].text(), mask[0].text(), mask[1].text(), legend.text(), edge.text(),
+    texts = [copper[0].text(), copper[1].text(), mask[0].text(), mask[1].text(), paste.text(), legend.text(), edge.text(),
              drill_file(plated, True), drill_file([(x, y, 2 * r) for x, y, r in mount], False)]
     return {f"{NAME}-{name}": text for name, text in zip(FILES, texts)}
 

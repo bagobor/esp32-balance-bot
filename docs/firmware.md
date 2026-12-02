@@ -31,7 +31,7 @@ All of them are in `src/config.h`:
 | Setting | Change it when |
 |---|---|
 | `PIN_…` | your wiring differs from [wiring.md](wiring.md) |
-| `MICROSTEPS` | the driver jumpers are not set to 1/16 |
+| `MICROSTEPS` | the drivers are not wired or switched for 1/16 |
 | `INVERT_LEFT_MOTOR`, `INVERT_RIGHT_MOTOR` | a wheel turns backwards in the `test` command |
 | `IMU_AXIS_FORWARD`, `IMU_AXIS_UP` | the IMU is not lying flat with X pointing forward |
 | `BATTERY_CELLS`, `BATTERY_DIVIDER` | you use another battery or other divider resistors |
