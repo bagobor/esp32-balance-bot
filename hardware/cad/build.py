@@ -6,8 +6,9 @@ assembly-guide pictures.
     python hardware/cad/build.py --no-render
     python hardware/cad/build.py --out /tmp/try    # write somewhere else
 
-Outputs: hardware/stl/*.stl, hardware/step/*.step, docs/img/*.png and
-simulator/robot.bin (the assembled robot as the simulator draws it)
+Outputs: hardware/stl/*.stl, hardware/step/*.step, docs/img/*.png,
+simulator/robot.bin (the assembled robot as the simulator draws it) and
+hardware/pcb/ (the circuit board's fabrication files, from pcb.py).
 Exit code is non-zero if a check fails.
 """
 import argparse
@@ -124,6 +125,11 @@ def main():
     # -- the simulator's model ----------------------------------------------
     print("\nSimulator model")
     print("  " + simmesh.write(items, args.out / "simulator/robot.bin"))
+
+    # -- the circuit board made to order -------------------------------------
+    import pcb
+    print("\nCircuit board (the files are read back and checked)")
+    failures += pcb.build(args.out, render=not args.no_render)
 
     # -- pictures -----------------------------------------------------------
     if not args.no_render:

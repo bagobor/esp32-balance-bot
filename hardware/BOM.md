@@ -18,7 +18,7 @@ usual electronics and 3D-printer part shops.
 | 1 | Rocker switch KCD1, 21 × 15 mm, 2 pins | snaps into the 19.2 × 13 mm cut-out in the top shelf; rated 6 A |
 | 1 | Panel-mount DC socket, 5.5 × 2.1 mm, 12 mm thread | optional: lets the robot run from a 12 V, 3 A bench supply. Needs a second XT60 of the battery's kind ([why](../docs/wiring.md#running-from-a-bench-supply)). A 12 mm panel voltmeter fits the same hole. |
 | 1 | Inline fuse holder with 5 A fuse | |
-| 1 | Perfboard 50 × 70 mm, 24 × 18 holes, with corner holes on 46 × 66 mm | the common double-sided green one. Its corner holes are often 2 mm: drill them to 3.2 mm. |
+| 1 | Perfboard 50 × 70 mm, 24 × 18 holes, with corner holes on 46 × 66 mm | the common double-sided green one. Its corner holes are often 2 mm: drill them to 3.2 mm. Or, instead of it, the [circuit board made to order](pcb/README.md): no wires to solder, but not yet tried in a robot. |
 | 2 | Electrolytic capacitor 100 µF, 25 V or more, up to 6.3 mm across | one across each driver's motor supply |
 | 1 | Schottky diode 1N5819 | lets USB and battery be connected together |
 | 1 | Resistor 4.7 kΩ | keeps the motors off while the ESP32 starts |
@@ -30,7 +30,7 @@ usual electronics and 3D-printer part shops.
 | | Pin headers, male, 2.54 mm | 2 × 4 pins for the motor plugs, 1 × 3 pins for the LED strip |
 | 1 | 3-pin plug with leads (Dupont or JST), about 180 mm | LED strip to the board |
 | 1 | LiPo alarm for the balance plug | optional but cheap: it buzzes when a cell runs low |
-| | Wire | 0.5 mm² (20 AWG) silicone for battery, switch and driver supply; thin hook-up wire for signals |
+| | Wire | 0.5 mm² (20 AWG) silicone for battery, switch and driver supply; thin hook-up wire for signals (not needed on the circuit board made to order) |
 | 1 | LiPo balance charger | if you do not own one |
 
 Motor cables: most NEMA 17 motors come with a 4-wire lead. About 15 cm is
@@ -45,8 +45,8 @@ button heads work everywhere too.
 |---|---|---|
 | 8 | M3 × 8 screw | motors to side plates |
 | 14 | M3 × 10 screw | 12 for the shelves, 2 for the wheel clamps |
-| 4 | M3 × 16 screw | perfboard to electronics shelf |
-| 18 | M3 hex nut | 12 shelves, 4 perfboard, 2 wheel clamps |
+| 4 | M3 × 16 screw | perfboard or circuit board to electronics shelf |
+| 18 | M3 hex nut | 12 shelves, 4 board, 2 wheel clamps |
 | 2 | Hook-and-loop (velcro) strap, 20 mm wide, about 200 mm long | battery |
 
 Buy a few spare of each. With motors whose threaded holes are shallower

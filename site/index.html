@@ -51,7 +51,7 @@
     <div>
       <ol class="steps">
         <li><a href="hardware/BOM.html">Order the parts and print the models</a><span>About thirty bought parts and six printed ones. No supports, and everything fits a 180 mm bed.</span></li>
-        <li><a href="docs/wiring.html">Solder the board</a><span>One 50 × 70 mm perfboard, drawn hole by hole, with the power lines checked.</span></li>
+        <li><a href="docs/wiring.html">Solder the board</a><span>One 50 × 70 mm perfboard, drawn hole by hole, with the power lines checked. Or order it as a <a href="hardware/pcb/">finished circuit board</a>.</span></li>
         <li><a href="docs/assembly.html">Put it together</a><span>Five illustrated steps and one size of screw for the frame.</span></li>
         <li><a href="docs/firmware.html">Flash and start it</a><span>One PlatformIO command, then hold the robot upright until it takes over.</span></li>
       </ol>
@@ -94,7 +94,7 @@ pio run -t upload</code></pre>
 <section id="status" class="notes">
   <div>
     <h2>Where it stands</h2>
-    <p>The firmware builds, the controller passes its tests against the physics model, and the printed parts pass the CAD checks. The design has <strong>not yet been built and driven as hardware</strong>: the default gains come from the simulator and the parts have not been test-printed. Expect to trim a gain or a hole size on the first build, and please <a href="{{github}}/issues">open an issue</a> with what you find.</p>
+    <p>The firmware builds, the controller passes its tests against the physics model, and the printed parts pass the CAD checks. The design has <strong>not yet been built and driven as hardware</strong>: the default gains come from the simulator, the parts have not been test-printed and the circuit board has not been manufactured. Expect to trim a gain or a hole size on the first build, and please <a href="{{github}}/issues">open an issue</a> with what you find.</p>
   </div>
   <div>
     <h2>Safety</h2>

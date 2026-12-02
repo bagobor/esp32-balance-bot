@@ -67,7 +67,9 @@ project's site, with nothing to install:
 ## Build one
 
 1. Order the parts and print the models: [hardware/BOM.md](hardware/BOM.md)
-2. Solder the board: [docs/wiring.md](docs/wiring.md)
+2. Solder the board: [docs/wiring.md](docs/wiring.md), on a perfboard or on
+   the [circuit board](hardware/pcb/README.md) you can order from the files
+   in `hardware/pcb/`
 3. Put it together: [docs/assembly.md](docs/assembly.md)
 4. Flash and start it: [docs/firmware.md](docs/firmware.md)
 
@@ -87,7 +89,8 @@ core/        the balance controller, plain C++ with no ESP32 code in it
 firmware/    PlatformIO project: sensors, step pulses, WiFi, the control loop
 remote/      the remote-control page (one HTML file, packed into the firmware)
 simulator/   the browser simulator
-hardware/    parts list, STL and STEP files, CadQuery source
+hardware/    parts list, STL and STEP files, CadQuery source,
+             pcb/: the circuit board's fabrication files
 tools/       serve.py: local server that connects the simulator and the remote
              site.py: builds the web site from site/, the guides and the two pages
 site/        the site's front page, page template and stylesheet
@@ -113,10 +116,12 @@ pip install markdown-it-py && python3 tools/site.py
 
 The firmware builds, the controller passes its tests against the physics
 model, and the printed parts pass the CAD checks (watertight, no
-collisions, screw lengths). The design has **not yet been built and driven
-as hardware**: the default gains come from the simulator and the parts
-have not been test-printed. Expect to trim a gain or a hole size on the
-first build, and please open an issue with what you find.
+collisions, screw lengths). The circuit board's files pass their own
+checks against the wiring. The design has **not yet been built and driven
+as hardware**: the default gains come from the simulator, the parts have
+not been test-printed and the circuit board has not been manufactured.
+Expect to trim a gain or a hole size on the first build, and please open
+an issue with what you find.
 
 ## Safety
 

@@ -75,7 +75,8 @@ arm of the hex key, but slow going.
 
 Solder the perfboard first, on the bench, following
 [wiring.md](wiring.md#the-board). It shows where every part and every wire
-goes:
+goes. If you ordered the [circuit board](../hardware/pcb/README.md)
+instead, the parts go in the same places and the wires are already there:
 
 ![Where every part goes on the perfboard](img/board_layout.png)
 

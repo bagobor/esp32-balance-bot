@@ -6,6 +6,9 @@ The ESP32 board and the drivers plug into sockets so they can be swapped.
 Only the battery lead, the switch, the two motor cables and the LED strip
 come to the board from outside.
 
+The same circuit can be ordered as a finished circuit board, with tracks in
+place of the wires: see [The board, made to order](#the-board-made-to-order).
+
 "Left" and "right" are as seen from behind the robot, looking the way it
 drives.
 
@@ -203,6 +206,26 @@ The two thick wires from the switch (battery +) and from the battery plug
 (battery −) are soldered to their pads from the component side and leave
 the board to the left.
 
+### The board, made to order
+
+![The circuit board from above](img/pcb_top.png)
+
+Instead of wiring a perfboard you can have the board made: two layers,
+74 × 54 mm, the same parts in the same places and no wires to solder. The
+[circuit board page](../hardware/pcb/README.md) has the files to upload,
+the settings to choose and what has been checked. Three things differ from
+the description above:
+
+- The 39 wires are tracks. Solder the parts in the same order and skip
+  step 4.
+- The driver type is set by cutting solder jumpers under each driver, as
+  listed [below](#stepper-drivers), not by leaving wires out.
+- Each battery wire has one hole, marked `BAT+` and `BAT-`. The corner
+  holes are already 3.2 mm.
+
+The board has not been manufactured yet. The perfboard asks for more
+soldering but nothing has to be ordered and waited for.
+
 ## Stepper drivers
 
 Any step/direction "StepStick" works. The firmware expects 1/16
@@ -216,6 +239,17 @@ microstepping. The three kinds use the same socket, but three pins differ:
 
 Where a step-size pin is to stay open, let the wire pass its hole insulated
 instead of soldering it there.
+
+On the [board made to order](#the-board-made-to-order) these connections go
+through solder jumpers under each driver, closed as made. Cut the ones your
+driver does not want:
+
+| | A4988 | DRV8825 | TMC2209 (standalone) |
+|---|---|---|---|
+| Cut | nothing | `M1` and `M2` | `M3` and `RS` |
+
+`M1` to `M3` are the first to the third step-size pin, `RS` is the
+RESET–SLEEP link.
 
 - **DRV8825**: with all three step-size pins at 3.3 V it would run at 1/32.
   Either wire it as in the table, or leave the wiring as for an A4988 and

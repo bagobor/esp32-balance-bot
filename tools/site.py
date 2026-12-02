@@ -10,6 +10,7 @@ What goes in:
     index.html            the front page, from site/index.html
     docs/*.html           every guide, rendered from its Markdown file
     hardware/BOM.html     the parts list, hardware/cad/index.html the CAD notes
+    hardware/pcb/         the circuit board: its page and the files to order it
     docs/img/             the pictures
     hardware/stl/         the printable parts
     simulator/, remote/   the two pages, as they are
@@ -39,6 +40,8 @@ GUIDES = [
     ("hardware/BOM.md", "hardware/BOM.html", "Parts list", "what to buy and what to print"),
     ("docs/wiring.md", "docs/wiring.html", "Wiring",
      "power and signal diagrams, the board hole by hole, driver settings"),
+    ("hardware/pcb/README.md", "hardware/pcb/index.html", "Circuit board",
+     "the board as files to order, instead of wiring a perfboard"),
     ("docs/assembly.md", "docs/assembly.html", "Assembly", "five illustrated steps"),
     ("docs/firmware.md", "docs/firmware.html", "Firmware",
      "flashing, first start, what the lights say, safety behaviour"),
@@ -54,6 +57,8 @@ GUIDES = [
 COPIES = [
     ("docs/img", "docs/img"),
     ("hardware/stl", "hardware/stl"),
+    ("hardware/pcb/gerbers", "hardware/pcb/gerbers"),
+    ("hardware/pcb/balance-bot-pcb-rev1.zip", "hardware/pcb/balance-bot-pcb-rev1.zip"),
     ("simulator", "simulator"),
     ("remote/index.html", "remote/index.html"),
     ("site/site.css", "site.css"),

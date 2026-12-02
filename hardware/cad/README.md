@@ -14,16 +14,17 @@ uv pip install --python hardware/cad/.venv/bin/python -r hardware/cad/requiremen
 hardware/cad/.venv/bin/python hardware/cad/build.py
 ```
 
-This rewrites `hardware/stl/*.stl`, `hardware/step/*.step`, `docs/img/*.png` and
+This rewrites `hardware/stl/*.stl`, `hardware/step/*.step`, `docs/img/*.png`,
 `simulator/robot.bin` (the assembled robot as the [simulator](../../docs/simulator.md)
-draws it), prints the part table and runs the checks. The exit code is non-zero if a check
+draws it) and the [circuit board's files](../pcb/README.md) in `hardware/pcb/`,
+prints the part table and runs the checks. The exit code is non-zero if a check
 fails. A full build takes about a minute.
 
 | Option | Effect |
 | --- | --- |
 | `--no-render` | skip the pictures |
 | `--no-checks` | skip the interference and clearance checks |
-| `--out DIR` | write `hardware/`, `docs/img/` and `simulator/robot.bin` under `DIR` instead of the repository |
+| `--out DIR` | write `hardware/` (with `hardware/pcb/`), `docs/img/` and `simulator/robot.bin` under `DIR` instead of the repository |
 
 To try a value without editing a file, pass it in `BOT_PARAMS`:
 
@@ -41,6 +42,9 @@ BOT_PARAMS="MOTOR_LENGTH=48 PRINT_HOLE_COMP=0.2" \
 | `vitamins.py` | bought parts as simple solids: motor, screws, nuts, perfboard, battery, switch, jack, LED strip |
 | `lettering.py` | single-stroke capitals and digits for labels cut into parts; no font file |
 | `board.py` | the perfboard's layout: which hole every part and every wire uses |
+| `pcb.py` | the same layout as a two-layer circuit board: pads, routed tracks, labels, and the Gerber and drill files in `hardware/pcb/` |
+| `pcbcheck.py` | reads those files back and checks them against `board.py` and the design rules; draws `pcb_top.png` and `pcb_bottom.png` |
+| `pcbfaults.py` | breaks a copy of the files one fault at a time to show that `pcbcheck.py` notices; run by hand, about a minute |
 | `assembly.py` | places every part in robot coordinates; assigns assembly steps and exploded-view offsets |
 | `checks.py` | STL checks, interference between all solids, clearances, fastener length rules |
 | `render.py` | off-screen VTK renderer (no window is opened) with Pillow labels |
@@ -62,6 +66,10 @@ of the wheel axle, which runs along X. The ground is at `z = -TIRE_OD / 2`.
   intended overlap: the tyre is modelled relaxed, 0.6 mm smaller than the rim.
 - Shelf holes line up with the side-plate holes, and each screw length matches
   the stack it goes through.
+- The circuit board's files, read back from disk, make every connection of
+  `board.py` and no other, keep the distances a board house asks for and fit
+  the electronics shelf. The [circuit board page](../pcb/README.md#what-has-been-checked)
+  lists the rules.
 
 It also prints an estimate of the frame's sideways stiffness next to the same
 frame made of flat plates and flat trays. The estimate treats the screw joints
@@ -125,7 +133,11 @@ two and last two lights.
 **Board layout.** `board.py` places every part on the perfboard by hole and
 lists every wire. The build fails if two parts want the same hole or a part
 sits over one of the printed posts, and the pictures and the wire table in
-`docs/wiring.md` are drawn from it.
+`docs/wiring.md` are drawn from it. The circuit board in `hardware/pcb/`
+follows it too: `pcb.py` puts a pad at every used hole and routes a track
+for every wire, so a change here changes both. `FAB_PCB_L`, `FAB_PCB_W`
+and `FAB_PCB_CORNER_R` set that board's outline; track widths, clearances
+and pad sizes are at the top of `pcb.py`.
 
 **Other board or battery.** `PCB_HOLE_DX` and `PCB_HOLE_DY` set the hole pattern
 in the electronics shelf, `PCB_POST_H` how high its posts hold the board above
