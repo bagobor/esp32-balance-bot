@@ -510,6 +510,13 @@ before it writes any file, and stops at the first thing reported:
   nothing unconnected. The rules are the board house's usual limits for a
   cheap two-layer board (0.2 mm clearance, 0.3 mm tracks, 0.5 mm to the
   edge, 0.4 mm holes), in the project's board setup.
+- every part has a courtyard, the area it takes up, and no two overlap,
+  so no part stands on another. The few that sit closer on purpose (each
+  DIP switch between its driver's sockets, the motor headers beside them,
+  `D1` between two sockets) are allowed pair by pair in
+  [`balance-bot.kicad_dru`](../kicad/balance-bot.kicad_dru); this is why
+  the switches are soldered before the sockets (step 1 of
+  [Soldering](#soldering)).
 - the schematic parity check: every symbol has its footprint on the board
   with the same nets and fields (the mounting holes are on the board alone).
 - KiCad's electrical rules check of the schematic: nothing to report.
