@@ -17,7 +17,8 @@ its own list of electronics below. Choose one before ordering:
 | Guide | [wiring.md](../docs/wiring.md#method-a-the-perfboard) | [the circuit board's page](pcb/README.md) |
 
 Both carry the same circuit and sit on the same four posts in the robot.
-Neither has been built yet ([where the project stands](../README.md#status)).
+Neither has been built yet; the circuit board is on order
+([where the project stands](../README.md#status)).
 
 The [fasteners](#fasteners), the [printed parts](#printed-parts) and the
 [tools](#tools) further down are for both methods.

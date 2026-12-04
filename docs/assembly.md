@@ -16,6 +16,11 @@ differ (steps 3 and 4):
 Each has its own [list of electronics](../hardware/BOM.md). The frame, the
 motors, the wheels and the first start are the same for both.
 
+The same five steps can be played
+[in 3D](https://bagobor.github.io/esp32-balance-bot/assembly3d/): every
+part goes on in turn, for either board, and the model can be turned to
+look from any side.
+
 ![All parts, exploded](img/exploded.png)
 
 The frame is two identical side plates joined by three shelves. The motors

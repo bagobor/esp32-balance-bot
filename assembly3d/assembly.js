@@ -1,0 +1,519 @@
+// The assembly guide in 3D: every part of the robot as hardware/cad builds
+// it, fitted step by step. The parts and the way each one goes on come from
+// parts.bin (hardware/cad/asmmesh.py describes the file); the steps' text is
+// in index.html. Drawn with the simulator's renderer. No dependencies.
+import { mat, rgb, Renderer } from '../simulator/gl.js';
+
+const $ = (id) => document.getElementById(id);
+
+const PALETTE = {
+  sky: rgb('#e6eaee'), floor: rgb('#f6f8f9'), gridFine: rgb('#dde3e8'), gridHeavy: rgb('#b9c3cd'),
+  ink: rgb('#14213d'), shadow: rgb('#14213d'),
+};
+// The colour families of hardware/cad, as the simulator paints them.
+const FAMILY = {
+  printed: '#f3f5f7', tire: '#22304d', motor: '#33415c', steel: '#b4bec9', pcb: '#1f8a7d', socket: '#22304d',
+  module: '#33415c', driver: '#d62828', battery: '#5a6878', strap: '#d62828', black: '#22304d', blue: '#2a5fb0',
+  strip: '#e9ebe6', led: '#cfd4d6', terminal: '#3f9b63', fuse: '#d9a25f',
+};
+const RIM = rgb('#ffb703'), SHEET = rgb('#f6f8f9'), SIGNAL = rgb('#ffb703'), FAINT = rgb('#93a0ae');
+const FOV = 0.6;              // the renderer's vertical field of view, radians
+const STAGE_TIME = 1.15;      // seconds for one stage of a step
+const EXPLODE_TIME = 1.8;     // seconds to pull the whole robot apart
+const LAST = 5;
+
+// Where the camera looks from in each step: [target x, y, z], azimuth, elevation, distance.
+const VIEWS = [
+  { target: [0.0, 0.145, 0], azimuth: 0.78, elevation: 0.30, distance: 1.0 },
+  { target: [0.0, 0.055, 0], azimuth: 1.05, elevation: 0.28, distance: 0.58 },
+  { target: [0.035, 0.085, 0], azimuth: 0.62, elevation: 0.42, distance: 0.62 },
+  { target: [0.04, 0.075, 0], azimuth: 0.50, elevation: 0.58, distance: 0.47 },
+  { target: [0.03, 0.115, 0], azimuth: 0.66, elevation: 0.40, distance: 0.70 },
+  { target: [0.0, 0.07, 0], azimuth: 1.12, elevation: 0.22, distance: 0.80 },
+];
+
+const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+
+// ----------------------------------------------------------------- the parts
+async function loadParts(renderer) {
+  const response = await fetch('parts.bin');
+  if (!response.ok) throw new Error(`parts.bin: ${response.status}`);
+  const file = await response.arrayBuffer();
+  const view = new DataView(file);
+  if (file.byteLength < 8 || view.getUint32(0, true) !== 0x31414242) throw new Error('parts.bin is not a parts file');
+  const start = 8 + view.getUint32(4, true);
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 8, start - 8)));
+  const pieces = head.pieces.map((p) => ({
+    ...p, meshes: [], min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity], at: [0, 0, 0], shown: false,
+  }));
+  head.meshes.forEach((mesh, n) => {
+    let at = start + mesh.at;
+    const take = (Type, count) => {
+      const block = new Type(file, at, count);
+      at += Math.ceil(block.byteLength / 4) * 4;
+      return block;
+    };
+    const Index = mesh.wide ? Uint32Array : Uint16Array;
+    const points = take(Int16Array, 3 * mesh.vertices), normals = take(Int8Array, 3 * mesh.vertices);
+    const corners = take(Index, 3 * mesh.triangles), ends = take(Index, 2 * mesh.edges);
+    const tris = new Float32Array(6 * corners.length), lines = new Float32Array(3 * ends.length);
+    corners.forEach((v, i) => {
+      for (let k = 0; k < 3; k++) {
+        tris[6 * i + k] = points[3 * v + k] * head.unit;
+        tris[6 * i + 3 + k] = normals[3 * v + k] / 127;
+      }
+    });
+    ends.forEach((v, i) => { for (let k = 0; k < 3; k++) lines[3 * i + k] = points[3 * v + k] * head.unit; });
+    const piece = pieces[mesh.piece];
+    for (let i = 0; i < points.length; i++) {
+      const v = points[i] * head.unit, k = i % 3;
+      if (v < piece.min[k]) piece.min[k] = v;
+      if (v > piece.max[k]) piece.max[k] = v;
+    }
+    const shape = `mesh${n}`;
+    renderer.shape(shape, { tris, lines });
+    // The wheels are printed in their own colour, as in the simulator.
+    const rim = piece.name.startsWith('wheel') && mesh.family === 'printed';
+    piece.meshes.push({ shape, tris, color: rim ? RIM : rgb(FAMILY[mesh.family] || FAMILY.printed) });
+  });
+  return { ground: head.ground, pieces };
+}
+
+// ---------------------------------------------------------------------- main
+async function main() {
+  const canvas = $('view');
+  let renderer;
+  try {
+    renderer = new Renderer(canvas, PALETTE);
+  } catch (error) {
+    $('failure-text').textContent = `This page draws with WebGL, which this browser does not offer here. ${error.message}`;
+    $('failure').classList.add('show');
+    $('where-title').textContent = '';
+    return;
+  }
+  const model = await loadParts(renderer);
+  const pieces = model.pieces;
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // How many stages each step has, and how high the robot stands on the floor in it.
+  const stages = [1];
+  for (let s = 1; s <= LAST; s++) {
+    let n = 0;
+    for (const p of pieces) {
+      if (p.step !== s) continue;
+      for (const move of p.moves) n = Math.max(n, move[0] + 1);
+      if (p.pop !== undefined) n = Math.max(n, p.pop + 1);
+    }
+    stages.push(Math.max(1, n));
+  }
+  const fits = (p) => p.variant === '' || p.variant === state.board;
+  const liftFor = (step) => {
+    let low = Infinity;
+    for (const p of pieces) if ((step === 0 || p.step <= step) && p.variant !== 'B') low = Math.min(low, p.min[1]);
+    return -low;
+  };
+
+  const query = new URLSearchParams(location.search);
+  const state = {
+    step: Math.max(0, Math.min(LAST, parseInt(query.get('step'), 10) || 0)),
+    board: (query.get('board') || '').toUpperCase() === 'B' ? 'B' : 'A',
+    t: 1,               // step 0: how far apart the robot is; other steps: how far the step has gone
+    playing: 0,         // 0, or the direction t moves in
+    wait: 0,            // seconds before a step starts to play
+    fade: true,
+  };
+  const camera = { ...VIEWS[state.step], target: [...VIEWS[state.step].target] };
+  let goal = null;                              // the view the camera is easing to
+  let lift = liftFor(state.step);
+  let hover = -1, hoverLabel = null, pinned = null;
+
+  // ------------------------------------------------------------ the picture
+  const scope = () => pieces.filter((p) => fits(p) && (state.step === 0 || p.step === state.step));
+
+  function place() {
+    const step = state.step, n = stages[step], x = state.t * n;
+    for (const p of pieces) {
+      p.shown = fits(p) && (step === 0 || p.step <= step);
+      p.at[0] = p.at[1] = p.at[2] = 0;
+      if (!p.shown) continue;
+      if (step === 0) {
+        const k = ease(state.t);
+        for (let i = 0; i < 3; i++) p.at[i] = p.explode[i] * k;
+      } else if (p.step === step) {
+        if (p.pop !== undefined && x <= p.pop) { p.shown = false; continue; }
+        for (const [stage, dx, dy, dz] of p.moves) {
+          const left = 1 - ease(x - stage);
+          p.at[0] += dx * left; p.at[1] += dy * left; p.at[2] += dz * left;
+        }
+      }
+      p.at[1] += lift;
+    }
+  }
+
+  function lit() {
+    if (hover >= 0) return (p, i) => i === hover;
+    const label = hoverLabel || pinned;
+    if (!label) return null;
+    const step = state.step;
+    return (p) => p.label === label && (step === 0 || p.step === step);
+  }
+
+  function draw() {
+    place();
+    const marked = lit();
+    pieces.forEach((p, i) => {
+      if (!p.shown) return;
+      const model = mat.translate(p.at[0], p.at[1], p.at[2]);
+      const old = state.fade && state.step > 0 && p.step < state.step;
+      for (const mesh of p.meshes) {
+        let color = mesh.color, ink = null;
+        if (marked) {
+          if (marked(p, i)) color = mix(color, SIGNAL, 0.22);
+          else { color = mix(color, SHEET, 0.72); ink = FAINT; }
+        } else if (old) { color = mix(color, SHEET, 0.55); ink = FAINT; }
+        renderer.solid(mesh.shape, model, color, { ink });
+      }
+    });
+    renderer.render(camera);
+  }
+
+  let raf = 0, last = 0;
+  const invalidate = () => { if (!raf) raf = requestAnimationFrame(frame); };
+  function frame(now) {
+    raf = 0;
+    const dt = last ? Math.min(0.1, (now - last) / 1000) : 0.016;
+    let busy = false;
+    if (state.wait > 0) { state.wait -= dt; busy = true; }
+    else if (state.playing) {
+      state.t += state.playing * dt / (state.step ? stages[state.step] * STAGE_TIME : EXPLODE_TIME);
+      if (state.t >= 1 || state.t <= 0) { state.t = Math.max(0, Math.min(1, state.t)); state.playing = 0; }
+      busy = true;
+      syncProgress();
+    }
+    const k = 1 - Math.exp(-dt * 5.5);
+    if (goal) {
+      let far = 0;
+      for (const key of ['azimuth', 'elevation', 'distance']) {
+        camera[key] += (goal[key] - camera[key]) * k;
+        far = Math.max(far, Math.abs(goal[key] - camera[key]));
+      }
+      for (let i = 0; i < 3; i++) {
+        camera.target[i] += (goal.target[i] - camera.target[i]) * k;
+        far = Math.max(far, Math.abs(goal.target[i] - camera.target[i]));
+      }
+      if (far < 0.0015) goal = null;
+      busy = true;
+    }
+    const high = liftFor(state.step);
+    if (Math.abs(high - lift) > 1e-5) { lift += (high - lift) * k; busy = true; } else lift = high;
+    draw();
+    last = busy ? now : 0;
+    if (busy) invalidate();
+  }
+
+  function look(view, at) {
+    const to = { ...view, target: [...view.target] };
+    if (at || calm) { Object.assign(camera, to); goal = null; return; }
+    const turn = 2 * Math.PI;                   // the short way round, however often the user has turned the model
+    camera.azimuth -= turn * Math.round((camera.azimuth - to.azimuth) / turn);
+    goal = to;
+  }
+
+  // ------------------------------------------------------------- the panel
+  const sections = [...document.querySelectorAll('.step')];
+  const subs = () => {
+    const section = sections[state.step];
+    const items = [...section.querySelectorAll('.subs > li')];
+    let from = 0;
+    return items.map((li) => {
+      const span = parseInt(li.dataset.stages || '1', 10), entry = { li, from, to: from + span };
+      from += span;
+      return entry;
+    });
+  };
+
+  function syncProgress() {
+    const step = state.step, n = stages[step], x = state.t * n;
+    $('progress').value = Math.round(state.t * 1000);
+    const list = step ? subs() : [];
+    list.forEach((sub) => {
+      const done = x >= sub.to - 1e-6;
+      sub.li.classList.toggle('done', done);
+      sub.li.classList.toggle('now', !done && x >= sub.from - 1e-6);
+    });
+    const open = list.findIndex((sub) => x < sub.to - 1e-6);
+    const play = $('play');
+    if (step === 0) play.textContent = state.playing ? 'Pause' : state.t > 0.5 ? 'Put together' : 'Take apart';
+    else play.textContent = state.playing || state.wait > 0 ? 'Pause' : state.t >= 1 ? 'Replay' : 'Play';
+    $('where-sub').textContent = step === 0
+      ? `${scope().length} parts · every screw is an M3`
+      : `Step ${step} of ${LAST} · ${open < 0 ? 'done' : `${open + 1} of ${list.length}`}`;
+  }
+
+  function syncParts() {
+    const rows = new Map();
+    for (const p of scope()) {
+      const row = rows.get(p.label) || { count: 0, kind: p.kind };
+      row.count += 1;
+      rows.set(p.label, row);
+    }
+    const list = $('parts');
+    list.textContent = '';
+    const order = { printed: 0, vitamin: 1, fastener: 2 };       // what you print, what you buy, then the screws
+    for (const [label, row] of [...rows].sort((p, q) => order[p[1].kind] - order[q[1].kind])) {
+      const li = document.createElement('li'), name = document.createElement('span'), count = document.createElement('b');
+      name.textContent = label;
+      if (row.kind === 'printed') { const tag = document.createElement('small'); tag.textContent = 'printed'; name.append(tag); }
+      count.textContent = `× ${row.count}`;
+      li.dataset.label = label;
+      li.tabIndex = 0;
+      li.append(name, count);
+      list.append(li);
+    }
+    $('parts-title').textContent = state.step ? 'Parts in this step' : 'All the parts, by kind';
+    syncLit();
+  }
+
+  function syncLit() {
+    const label = hover >= 0 ? pieces[hover].label : hoverLabel || pinned;
+    for (const li of $('parts').children) li.classList.toggle('lit', li.dataset.label === label);
+  }
+
+  function sync() {
+    const step = state.step;
+    sections.forEach((section, i) => { section.hidden = i !== step; });
+    document.querySelectorAll('#steps button').forEach((b) => {
+      if (+b.dataset.step === step) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+    });
+    document.querySelectorAll('#board button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.board === state.board)));
+    document.querySelectorAll('[data-variant]').forEach((el) => { el.hidden = el.dataset.variant !== state.board; });
+    $('where-title').textContent = sections[step].dataset.title;
+    $('prev').disabled = step === 0;
+    $('next').disabled = step === LAST;
+    $('progress').setAttribute('aria-label', step ? 'How far this step has gone' : 'How far apart the parts are');
+    const ticks = $('ticks');
+    ticks.textContent = '';
+    for (let i = 1; i < stages[step]; i++) {
+      const tick = document.createElement('i');
+      tick.style.left = `${(100 * i) / stages[step]}%`;
+      ticks.append(tick);
+    }
+    const next = new URLSearchParams();
+    if (step) next.set('step', step);
+    if (state.board === 'B') next.set('board', 'b');
+    const search = next.toString();
+    history.replaceState(null, '', location.pathname + (search ? `?${search}` : '') + location.hash);
+    syncParts();
+    syncProgress();
+  }
+
+  function go(step, { at = false } = {}) {
+    step = Math.max(0, Math.min(LAST, step));
+    state.step = step;
+    hover = -1; hoverLabel = null; pinned = null;
+    hideTip();
+    if (step === 0) { state.t = 1; state.playing = 0; state.wait = 0; }
+    else { state.t = 0; state.playing = calm || at ? 0 : 1; state.wait = calm || at ? 0 : 0.55; }
+    if (at) lift = liftFor(step);
+    look(VIEWS[step], at);
+    sync();
+    invalidate();
+  }
+
+  function play() {
+    if (state.playing || state.wait > 0) { state.playing = 0; state.wait = 0; }
+    else if (state.step === 0) state.playing = state.t > 0.5 ? -1 : 1;
+    else { if (state.t >= 1) state.t = 0; state.playing = 1; }
+    syncProgress();
+    invalidate();
+  }
+
+  $('prev').addEventListener('click', () => go(state.step - 1));
+  $('next').addEventListener('click', () => go(state.step + 1));
+  $('play').addEventListener('click', play);
+  $('progress').addEventListener('input', (e) => {
+    state.t = e.target.value / 1000; state.playing = 0; state.wait = 0;
+    syncProgress();
+    invalidate();
+  });
+  document.querySelectorAll('#steps button').forEach((b) => b.addEventListener('click', () => go(+b.dataset.step)));
+  document.querySelectorAll('#board button').forEach((b) => b.addEventListener('click', () => {
+    state.board = b.dataset.board;
+    hover = -1;
+    sync();
+    invalidate();
+  }));
+  $('fade').addEventListener('change', (e) => { state.fade = e.target.checked; invalidate(); });
+  sections.forEach((section) => section.addEventListener('click', (e) => {
+    const li = e.target.closest('.subs > li');
+    if (!li || e.target.closest('a')) return;
+    const sub = subs().find((entry) => entry.li === li);
+    state.t = sub.from / stages[state.step];
+    state.playing = 1; state.wait = 0;
+    syncProgress();
+    invalidate();
+  }));
+
+  document.querySelectorAll('.subs > li').forEach((li) => {
+    li.tabIndex = 0;
+    li.setAttribute('role', 'button');
+    li.addEventListener('keydown', (e) => {
+      if (e.target === li && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); li.click(); }
+    });
+  });
+
+  const parts = $('parts');
+  const rowOf = (e) => e.target.closest('li');
+  parts.addEventListener('pointerover', (e) => { const li = rowOf(e); hoverLabel = li ? li.dataset.label : null; syncLit(); invalidate(); });
+  parts.addEventListener('pointerleave', () => { hoverLabel = null; syncLit(); invalidate(); });
+  const pin = (li) => { pinned = pinned === li.dataset.label ? null : li.dataset.label; syncLit(); invalidate(); };
+  parts.addEventListener('click', (e) => { const li = rowOf(e); if (li) pin(li); });
+  parts.addEventListener('keydown', (e) => {
+    const li = rowOf(e);
+    if (li && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pin(li); }
+  });
+
+  window.addEventListener('keydown', (e) => {
+    const tag = e.target.tagName;
+    if (e.altKey || e.ctrlKey || e.metaKey || tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    if (e.key === 'ArrowRight') go(state.step + 1);
+    else if (e.key === 'ArrowLeft') go(state.step - 1);
+    else if (e.key === ' ' && tag !== 'BUTTON' && tag !== 'A' && tag !== 'LI') { e.preventDefault(); play(); }
+  });
+
+  // ------------------------------------------------- pointing at a part
+  function pick(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const nx = ((clientX - rect.left) / rect.width) * 2 - 1, ny = 1 - ((clientY - rect.top) / rect.height) * 2;
+    const ce = Math.cos(camera.elevation), t = camera.target;
+    const eye = [
+      t[0] + camera.distance * ce * Math.cos(camera.azimuth),
+      t[1] + camera.distance * Math.sin(camera.elevation),
+      t[2] + camera.distance * ce * Math.sin(camera.azimuth),
+    ];
+    const unit = (v) => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; };
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const f = unit([t[0] - eye[0], t[1] - eye[1], t[2] - eye[2]]), r = unit(cross(f, [0, 1, 0])), u = cross(r, f);
+    const th = Math.tan(FOV / 2), ax = nx * th * (rect.width / rect.height), ay = ny * th;
+    const d = unit([f[0] + r[0] * ax + u[0] * ay, f[1] + r[1] * ax + u[1] * ay, f[2] + r[2] * ax + u[2] * ay]);
+    place();
+    let best = Infinity, found = -1;
+    pieces.forEach((p, n) => {
+      if (!p.shown) return;
+      const o = [eye[0] - p.at[0], eye[1] - p.at[1], eye[2] - p.at[2]];      // the ray in the piece's own frame
+      let near = 0, far = best;
+      for (let i = 0; i < 3; i++) {                                           // its box first
+        const a = (p.min[i] - o[i]) / d[i], b = (p.max[i] - o[i]) / d[i];
+        near = Math.max(near, Math.min(a, b)); far = Math.min(far, Math.max(a, b));
+      }
+      if (near > far) return;
+      for (const { tris } of p.meshes) {
+        for (let i = 0; i < tris.length; i += 18) {
+          const e1x = tris[i + 6] - tris[i], e1y = tris[i + 7] - tris[i + 1], e1z = tris[i + 8] - tris[i + 2];
+          const e2x = tris[i + 12] - tris[i], e2y = tris[i + 13] - tris[i + 1], e2z = tris[i + 14] - tris[i + 2];
+          const px = d[1] * e2z - d[2] * e2y, py = d[2] * e2x - d[0] * e2z, pz = d[0] * e2y - d[1] * e2x;
+          const det = e1x * px + e1y * py + e1z * pz;
+          if (det > -1e-12 && det < 1e-12) continue;
+          const sx = o[0] - tris[i], sy = o[1] - tris[i + 1], sz = o[2] - tris[i + 2];
+          const bu = (sx * px + sy * py + sz * pz) / det;
+          if (bu < 0 || bu > 1) continue;
+          const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x;
+          const bv = (d[0] * qx + d[1] * qy + d[2] * qz) / det;
+          if (bv < 0 || bu + bv > 1) continue;
+          const hit = (e2x * qx + e2y * qy + e2z * qz) / det;
+          if (hit > 0.001 && hit < best) { best = hit; found = n; }
+        }
+      }
+    });
+    return found;
+  }
+
+  const tip = $('tip');
+  function hideTip() { tip.hidden = true; }
+  function showTip(n, clientX, clientY) {
+    const p = pieces[n], rect = canvas.getBoundingClientRect();
+    tip.textContent = p.label;
+    const note = p.kind === 'printed' ? 'printed' : state.step > 0 && p.step < state.step ? `from step ${p.step}` : '';
+    if (note) { const small = document.createElement('small'); small.textContent = note; tip.append(small); }
+    tip.hidden = false;
+    const x = Math.min(rect.width - tip.offsetWidth - 8, Math.max(8, clientX - rect.left + 14));
+    const y = Math.max(8, clientY - rect.top - tip.offsetHeight - 10);
+    tip.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+  }
+  function point(clientX, clientY) {
+    const n = pick(clientX, clientY);
+    if (n !== hover) { hover = n; syncLit(); invalidate(); }
+    if (n >= 0) showTip(n, clientX, clientY); else hideTip();
+  }
+
+  // ------------------------------------------------------ turning the model
+  const pointers = new Map();
+  let pinch = 0, moved = 0, pointed = 0;
+  canvas.addEventListener('pointerdown', (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, [e.clientX, e.clientY]);
+    pinch = 0; moved = 0;
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    const was = pointers.get(e.pointerId);
+    if (!was) {
+      if (e.pointerType === 'mouse' && e.timeStamp - pointed > 30) { pointed = e.timeStamp; point(e.clientX, e.clientY); }
+      return;
+    }
+    moved += Math.abs(e.clientX - was[0]) + Math.abs(e.clientY - was[1]);
+    if (moved > 5) {
+      goal = null;
+      canvas.classList.add('turning');
+      if (hover >= 0) { hover = -1; syncLit(); }
+      hideTip();
+    }
+    if (pointers.size === 1 && moved > 5) {
+      camera.azimuth += (e.clientX - was[0]) * 0.008;
+      camera.elevation = Math.max(-0.1, Math.min(1.5, camera.elevation + (e.clientY - was[1]) * 0.006));
+    }
+    pointers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()], apart = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (pinch) camera.distance = Math.max(0.18, Math.min(2.5, camera.distance * (pinch / apart)));
+      pinch = apart;
+    }
+    invalidate();
+  });
+  const release = (e) => {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.delete(e.pointerId);
+    pinch = 0;
+    canvas.classList.remove('turning');
+    if (e.type === 'pointerup' && moved <= 5) point(e.clientX, e.clientY);      // a tap names the part
+  };
+  canvas.addEventListener('pointerup', release);
+  canvas.addEventListener('pointercancel', release);
+  canvas.addEventListener('pointerleave', () => { if (!pointers.size && hover >= 0) { hover = -1; syncLit(); hideTip(); invalidate(); } });
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    goal = null;
+    camera.distance = Math.max(0.18, Math.min(2.5, camera.distance * Math.exp(e.deltaY * 0.0012)));
+    hideTip();
+    invalidate();
+  }, { passive: false });
+  canvas.addEventListener('dblclick', () => { look(VIEWS[state.step]); invalidate(); });
+  new ResizeObserver(invalidate).observe(canvas);
+
+  go(state.step, { at: true });
+  if (state.step > 0 && !calm) { state.playing = 1; state.wait = 0.4; invalidate(); }
+
+  // For tests and for trying things from the console.
+  window.__asm = {
+    state, pieces, stages, camera, go, play, pick, draw,
+    set(t) { state.t = Math.max(0, Math.min(1, t)); state.playing = 0; state.wait = 0; syncProgress(); draw(); },
+    board(which) { state.board = which === 'B' ? 'B' : 'A'; sync(); draw(); },
+    subs: () => subs().map(({ from, to }) => [from, to]),
+  };
+}
+
+main().catch((error) => {
+  $('failure-text').textContent = `The parts could not be loaded: ${error.message}`;
+  $('failure').classList.add('show');
+  $('where-title').textContent = '';
+});

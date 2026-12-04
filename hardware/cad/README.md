@@ -15,9 +15,11 @@ hardware/cad/.venv/bin/python hardware/cad/build.py
 ```
 
 This rewrites `hardware/stl/*.stl`, `hardware/step/*.step`, its pictures in
-`docs/img/` and `simulator/robot.bin` (the assembled robot as the
-[simulator](../../docs/simulator.md) draws it), prints the part table and
-runs the checks. The [circuit board's files](../pcb/README.md) and
+`docs/img/`, `simulator/robot.bin` (the assembled robot as the
+[simulator](../../docs/simulator.md) draws it) and `assembly3d/parts.bin`
+(every part on its own, for the
+[assembly guide in 3D](https://bagobor.github.io/esp32-balance-bot/assembly3d/)),
+prints the part table and runs the checks. The [circuit board's files](../pcb/README.md) and
 pictures are not written here but by
 [`hardware/kicad/export.py`](../kicad/README.md). The exit code is non-zero if a check
 fails. A full build takes about a minute.
@@ -26,7 +28,7 @@ fails. A full build takes about a minute.
 | --- | --- |
 | `--no-render` | skip the pictures |
 | `--no-checks` | skip the interference and clearance checks |
-| `--out DIR` | write `hardware/`, `docs/img/` and `simulator/robot.bin` under `DIR` instead of the repository |
+| `--out DIR` | write `hardware/`, `docs/img/`, `simulator/robot.bin` and `assembly3d/parts.bin` under `DIR` instead of the repository |
 
 To try a value without editing a file, pass it in `BOT_PARAMS`:
 
@@ -41,7 +43,7 @@ BOT_PARAMS="MOTOR_LENGTH=48 PRINT_HOLE_COMP=0.2" \
 | --- | --- |
 | `params.py` | every dimension, in mm, with a comment; derived values at the bottom |
 | `parts.py` | the printed parts, each in its print orientation, and the `PRINTED` list |
-| `vitamins.py` | bought parts as simple solids: motor, screws, nuts, perfboard, battery, switch, jack, LED strip |
+| `vitamins.py` | bought parts as simple solids: motor, screws, nuts, perfboard, circuit board, battery, switch, jack, LED strip |
 | `lettering.py` | single-stroke capitals and digits for labels cut into parts; no font file |
 | `board.py` | the perfboard's layout: which hole every part and every wire uses |
 | `assembly.py` | places every part in robot coordinates; assigns assembly steps and exploded-view offsets |
@@ -51,6 +53,7 @@ BOT_PARAMS="MOTOR_LENGTH=48 PRINT_HOLE_COMP=0.2" \
 | `diagrams.py` | the five wiring, board and status-light pictures in `docs/img/` (`--list` prints the board's wire table) |
 | `stiffness.py` | estimate of how stiff the frame is against a sideways push, from the real cross-sections |
 | `simmesh.py` | the assembly as one mesh file for the simulator; the file's layout is described at its top |
+| `asmmesh.py` | every part on its own, with the way it goes on in its step, for the assembly guide in 3D; run it alone to rewrite only `assembly3d/parts.bin` |
 | `build.py` | the entry point |
 
 Coordinates: X to the robot's right, Y forward, Z up. The origin is the midpoint

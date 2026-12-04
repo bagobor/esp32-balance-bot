@@ -52,7 +52,7 @@
       <ol class="steps">
         <li><a href="hardware/BOM.html">Order the parts and print the models</a><span>About thirty bought parts and six printed ones, with a list of electronics for each of the two ways to build the board. No supports, and everything fits a 180 mm bed.</span></li>
         <li><a href="docs/wiring.html">Solder the board, one of two ways</a><span><a href="docs/wiring.html#method-a-the-perfboard">Method A</a>: one 50 × 70 mm perfboard, drawn hole by hole, wired by hand. <a href="hardware/pcb/">Method B</a>: the same circuit as a circuit board made to order, with the small parts placed by machine and no wires.</span></li>
-        <li><a href="docs/assembly.html">Put it together</a><span>Five illustrated steps, for either board. Every screw is an M3.</span></li>
+        <li><a href="docs/assembly.html">Put it together</a><span>Five illustrated steps, for either board. Every screw is an M3. <a href="assembly3d/">Watch them in 3D</a>: every part goes on in turn, on a model you can turn.</span></li>
         <li><a href="docs/firmware.html">Flash and start it</a><span>One PlatformIO command, then hold the robot upright until it takes over.</span></li>
       </ol>
       <pre><code>cd firmware
@@ -94,7 +94,7 @@ pio run -t upload</code></pre>
 <section id="status" class="notes">
   <div>
     <h2>Where it stands</h2>
-    <p>The firmware builds, the controller passes its tests against the physics model, and the printed parts pass the CAD checks. The design has <strong>not yet been built and driven as hardware</strong>: the default gains come from the simulator, the parts have not been test-printed and the circuit board has not been manufactured. Expect to trim a gain or a hole size on the first build, and please <a href="{{github}}/issues">open an issue</a> with what you find.</p>
+    <p>The firmware builds, the controller passes its tests against the physics model, and the printed parts pass the CAD checks. The design has <strong>not yet been built and driven as hardware</strong>: the default gains come from the simulator and the parts have not been test-printed. The circuit board was ordered on 3 December 2026 and has not arrived yet. Expect to trim a gain or a hole size on the first build, and please <a href="{{github}}/issues">open an issue</a> with what you find.</p>
   </div>
   <div>
     <h2>Safety</h2>
