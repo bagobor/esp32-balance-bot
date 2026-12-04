@@ -361,9 +361,13 @@ async function main() {
     return `wire ${Math.max(1, Math.min(ov.count, Math.floor(wiring(ov)) + 1))} of ${ov.count}`;
   };
 
+  // The slider runs left to right as things go together, in a step and in the overview alike. The
+  // overview keeps t as how far apart the parts are, so there the slider shows the rest of it.
+  const onSlider = (t) => (state.step ? t : 1 - t);
+
   function syncProgress() {
     const step = state.step, n = stages()[step], x = state.t * n;
-    $('progress').value = Math.round(state.t * 1000);
+    $('progress').value = Math.round(onSlider(state.t) * 1000);
     const list = step ? subs() : [];
     list.forEach((sub) => {
       const done = x >= sub.to - 1e-6;
@@ -419,12 +423,12 @@ async function main() {
     $('where-title').textContent = sectionOf(step).dataset.title;
     $('prev').disabled = step === 0;
     $('next').disabled = step === lastStep();
-    $('progress').setAttribute('aria-label', step ? 'How far this step has gone' : 'How far apart the parts are');
+    $('progress').setAttribute('aria-label', step ? 'How far this step has gone' : 'How far the parts are put together');
     const ticks = $('ticks');
     ticks.textContent = '';
     const marks = [];
     for (let i = 1; i < stages()[step]; i++) marks.push(i / stages()[step]);
-    if (overview()) marks.push(1 - overview().parts, 1 - overview().turn);      // where its phases meet
+    if (overview()) marks.push(overview().parts, overview().turn);              // where its phases meet
     for (const at of marks) {
       const tick = document.createElement('i');
       tick.style.left = `${100 * at}%`;
@@ -465,7 +469,7 @@ async function main() {
   $('next').addEventListener('click', () => go(state.step + 1));
   $('play').addEventListener('click', play);
   $('progress').addEventListener('input', (e) => {
-    state.t = e.target.value / 1000; state.playing = 0; state.wait = 0; state.dir = 0;
+    state.t = onSlider(e.target.value / 1000); state.playing = 0; state.wait = 0; state.dir = 0;
     syncProgress();
     invalidate();
   });
