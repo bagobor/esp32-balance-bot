@@ -172,7 +172,8 @@ def can_marks(ref):
     """What tells the two leads of a large capacitor apart, as [(shape,
     family)] in the board's own frame: a + on the can's top, over its plus
     lead, and the pale stripe a real can carries down its side at the minus
-    lead.  Not in board_parts(): only the soldering page draws them."""
+    lead.  Not in board_parts(): the two 3D pages draw them, the simulator's
+    model does without."""
     _value, _use, a, b, _fit = next(row[1:] for row in B.SMALL if row[0] == ref)
     (px, py), (mx, my) = (B.x(a[0]), B.y(a[1])), (B.x(b[0]), B.y(b[1]))        # first hole = plus
     cx, cy = (px + mx) / 2, (py + my) / 2
