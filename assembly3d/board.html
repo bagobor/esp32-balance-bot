@@ -44,8 +44,8 @@
       <li><button type="button" data-step="0">All<small>parts</small></button></li>
       <li><button type="button" data-step="1">1<small>sockets</small></button></li>
       <li><button type="button" data-step="2">2<small>converter</small></button></li>
-      <li data-variant="A"><button type="button" data-step="3">3<small>small parts</small></button></li>
-      <li data-variant="A"><button type="button" data-step="4">4<small>sensor</small></button></li>
+      <li data-variant="A"><button type="button" data-step="3">3<small>sensor</small></button></li>
+      <li data-variant="A"><button type="button" data-step="4">4<small>small parts</small></button></li>
       <li data-variant="A"><button type="button" data-step="5">5<small>wires</small></button></li>
       <li data-variant="B"><button type="button" data-step="3">3<small>last parts</small></button></li>
     </ol>
@@ -53,7 +53,7 @@
     <section class="step" data-step="0" data-title="All the parts" data-view="0 0.02 0 3.5 0.62 0.36">
       <h2>All the parts</h2>
       <p data-variant="A">A perfboard of 24 × 18 holes, the sockets and pin headers, the 5 V converter, four resistors, a diode, three capacitors, the motion sensor, and 39 wires on the solder side. <a href="../docs/wiring.html#method-a-the-perfboard">The wiring guide</a> has the layout drawn hole by hole and the table of wires.</p>
-      <p data-variant="A"><b>Put together</b> plays in two phases. First the parts come down onto the component side, the sockets first and the sensor last. Then the board turns over and the 39 wires go on one by one, in the order of the table. The slider runs it back and forth.</p>
+      <p data-variant="A"><b>Put together</b> plays in two phases. First the parts come down onto the component side, the sockets first and the two large capacitors last. Then the board turns over and the 39 wires go on one by one, in the order of the table. The slider runs it back and forth.</p>
       <p data-variant="B">The circuit board comes with its resistors, diode and DIP switches placed by machine. You solder in the sockets and pin headers, the terminal block, the fuse holder, the 5 V converter, two capacitors and the motion sensor. There are no wires. <a href="../hardware/pcb/#soldering">The board's page</a> has the order in full, also for a bare board.</p>
       <p>The side with the two drivers is the robot's front. The view looks from behind the robot, so the board's left is on your left, as in the guide's pictures. What to buy is in the <a href="../hardware/BOM.html">parts list</a>.</p>
     </section>
@@ -81,20 +81,20 @@
       </ol>
     </section>
 
-    <section class="step" data-step="3" data-variant="A" data-title="Resistors, diode, capacitors" data-view="0 0.012 0 3.5 0.72 0.27" hidden>
-      <h2>3. Resistors, diode and capacitors</h2>
-      <p>Point at a part for its name and its job. <a href="../docs/wiring.html#method-a-the-perfboard">The layout picture</a> has every hole.</p>
+    <section class="step" data-step="3" data-variant="A" data-title="Motion sensor" data-view="0 0.010 0.004 3.5 0.78 0.27" hidden>
+      <h2>3. The motion sensor</h2>
+      <ol class="subs">
+        <li>Solder the <b>MPU6050 module</b> on by the pin header it comes with, flat, where the ESP32 board will cover it. It lies low, like the converter beside it, so it goes in before the taller parts.</li>
+      </ol>
+    </section>
+
+    <section class="step" data-step="4" data-variant="A" data-title="Resistors, diode, capacitors" data-view="0 0.012 0 3.5 0.72 0.27" hidden>
+      <h2>4. Resistors, diode and capacitors</h2>
+      <p>Point at a part for its name and its job. <a href="../docs/wiring.html#method-a-the-perfboard">The layout picture</a> has every hole. R4 and the 100 nF capacitor go in close beside the sensor module's edge.</p>
       <ol class="subs">
         <li>The four <b>resistors</b>. R1, R2 and R4 lie flat. R3 stands upright at the left edge, one leg in a battery + pad and the other in the hole beside it: keep those two joints apart, with no solder between them.</li>
         <li>The <b>diode</b>, its stripe to the left, and the small 100 nF <b>capacitor</b>.</li>
         <li>The two <b>100 µF capacitors</b>, one beside each driver. The model shows a + over the hole for the + lead, the longer one. The pale stripe on the can marks the − lead.</li>
-      </ol>
-    </section>
-
-    <section class="step" data-step="4" data-variant="A" data-title="Motion sensor" data-view="0 0.010 0.004 3.5 0.78 0.27" hidden>
-      <h2>4. The motion sensor</h2>
-      <ol class="subs">
-        <li>Solder the <b>MPU6050 module</b> on by the pin header it comes with, flat, where the ESP32 board will cover it. It is the last part on the component side.</li>
       </ol>
     </section>
 
@@ -112,11 +112,11 @@
       <p>The board is done. Next come its power leads, the checks and the drivers: <a href="./?step=1">step 1 of the assembly</a>.</p>
     </section>
 
-    <section class="step" data-step="3" data-variant="B" data-title="Capacitors and motion sensor" data-view="0 0.012 0 3.5 0.72 0.27" hidden>
-      <h2>3. Capacitors and motion sensor</h2>
+    <section class="step" data-step="3" data-variant="B" data-title="Motion sensor and capacitors" data-view="0 0.012 0 3.5 0.72 0.27" hidden>
+      <h2>3. Motion sensor and capacitors</h2>
       <ol class="subs">
-        <li>The two <b>100 µF capacitors</b>, the + lead, the longer one, in the square pad: the model shows a + over it. The pale stripe on the can marks the − lead.</li>
         <li>The <b>MPU6050 module</b>, flat on its pin header.</li>
+        <li>The two <b>100 µF capacitors</b>, the + lead, the longer one, in the square pad: the model shows a + over it. The pale stripe on the can marks the − lead.</li>
       </ol>
       <p>Then set the <a href="../hardware/pcb/#switches-for-the-driver-type">DIP switch under each driver</a> for your driver type: the drivers will cover the switches.</p>
       <p>The board is done. Next come its power leads, the checks and the drivers: <a href="./?step=1&amp;board=b">step 1 of the assembly</a>.</p>

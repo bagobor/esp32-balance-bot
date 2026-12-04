@@ -472,8 +472,8 @@ with steps 1 and 2 and the capacitors of step 4.
    in while soldering, so that they stand straight; the terminal block
    with its wire openings towards the board's edge; the fuse holder
 3. the 5 V converter, already set to 5.0 V, on its four legs
-4. the two large capacitors, + lead in the square pad, and the IMU, flat
-   on its pin header
+4. the IMU, flat on its pin header, and the two large capacitors, + lead
+   in the square pad
 5. set the [switches](#switches-for-the-driver-type) for your drivers
 
 Steps 2 to 4 can be played [in 3D](https://bagobor.github.io/esp32-balance-bot/assembly3d/board.html?board=b), part by part.
