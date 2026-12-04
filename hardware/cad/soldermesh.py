@@ -31,7 +31,8 @@ import vitamins as V
 from parts import cyl
 
 REPO = Path(__file__).resolve().parents[2]
-STEPS = {"A": dict(count=5, flip=[4]), "B": dict(count=3, flip=[])}
+WIRING = 5                          # the perfboard's step for its wires: the last, with every part on
+STEPS = {"A": dict(count=5, flip=[WIRING]), "B": dict(count=3, flip=[])}
 DROP = 22.0                         # a part waits this far above its place
 HOLE_D = 1.0                        # a perfboard's holes
 THICK, THIN = 0.6, 0.35             # radius of a wire that carries the motor current, and of the others
@@ -39,12 +40,13 @@ HEAVY = (1, 2, 3, 5, 6, 7)          # the wires of docs/wiring.md's table that c
 # How far under the board the wires of each net run: one net never crosses itself.
 DEPTH = {"vbat": 0.9, "gnd": 2.2, "5v": 3.2, "3v3": 3.9, "en": 4.6, "step": 5.3, "dir": 3.2, "i2c": 4.6,
          "data": 5.3, "sense": 3.2, "link": 0.5}
-# The wires of step 4, in the order of the table: the stage each one is laid in.
+# The wires, in the order of the table: the stage of their step each one is laid in.
 WIRE_STAGES = [(4, "the battery + wires"), (8, "ground from the battery"), (14, "logic ground and 5 V"),
                (19, "3.3 V"), (29, "the signals"), (39, "the short links")]
 NET_NAMES = {"vbat": "battery +"}                    # where the wiring pictures' key says more than a label needs
-EXPLODE = {1: 30.0, 2: 14.0, 3: 22.0, 5: 40.0}       # by step: how far above the board in the exploded view;
+EXPLODE = {1: 30.0, 2: 14.0, 3: 22.0}                # by step: how far above the board in the exploded view;
                                                       # the board itself stays down
+IMU_LIFT = 40.0                                      # and the motion sensor, on either board
 
 SOCKETS = {     # part: (stage of step 1, label, note)
     "esp_socket_J1": (0, "Socket strip, 22 pins", "for the ESP32 board, the row nearer the drivers"),
@@ -98,7 +100,7 @@ def _wires(variant):
         stage = next(i for i, (last, _what) in enumerate(WIRE_STAGES) if n <= last)
         names = list(dict.fromkeys(B.name(point) for point in points))
         joins = " \u2192 ".join(names) if len(names) > 1 else f"the {len(points)} {names[0]} pads"
-        piece = _piece(f"wire_{n}", f"Wire, {NET_NAMES.get(net, B.NETS[net])}", variant, 4, note=f"wire {n}: {joins}",
+        piece = _piece(f"wire_{n}", f"Wire, {NET_NAMES.get(net, B.NETS[net])}", variant, WIRING, note=f"wire {n}: {joins}",
                        kind="wire", lift=0.0)
         piece.update(grow=stage, after=0.0, tubes=[])
         at = [B.CONVERTER_PADS[point] if isinstance(point, str) else (B.x(point[0]), B.y(point[1])) for point in points]
@@ -125,7 +127,6 @@ def pieces():
                 out.append(made[name])
             return made[name]
 
-        last = STEPS[variant]["count"]
         for part, _group, shape, family in V.board_parts(fab):
             if part in MODULES:
                 continue
@@ -141,11 +142,14 @@ def pieces():
                 to = piece(part, label, variant, 1, stage, note)
             elif part == "converter":
                 to = piece(part, CONVERTER[0], variant, 2, 0, CONVERTER[1])
-            elif part == "imu":                             # the last thing soldered to either board
-                to = piece(part, IMU[0], variant, last, 0 if last == 5 else 1, IMU[1], lift=EXPLODE[5])
+            elif part == "imu":                             # the last part on either board: before the wires
+                step, stage = (3, 1) if fab else (4, 0)
+                to = piece(part, IMU[0], variant, step, stage, IMU[1], lift=IMU_LIFT)
             else:                                           # C1, C2
                 use = next(use for ref, _value, use, *_rest in B.SMALL if ref == part)
-                to = piece(part, "Capacitor, 100 \u00b5F", variant, 3, 0 if fab else 2, f"{part}: {use}; mind its polarity")
+                to = piece(part, "Capacitor, 100 \u00b5F", variant, 3, 0 if fab else 2,
+                           f"{part}: {use}; its + lead goes under the +, the can's stripe is at the \u2212 lead")
+                to["shapes"] += V.can_marks(part)
             to["shapes"].append((shape, family))
         if not fab:
             out += _small_parts(variant) + _wires(variant)

@@ -168,6 +168,28 @@ def board_parts(fab=False):
     return out
 
 
+def can_marks(ref):
+    """What tells the two leads of a large capacitor apart, as [(shape,
+    family)] in the board's own frame: a + on the can's top, over its plus
+    lead, and the pale stripe a real can carries down its side at the minus
+    lead.  Not in board_parts(): only the soldering page draws them."""
+    _value, _use, a, b, _fit = next(row[1:] for row in B.SMALL if row[0] == ref)
+    (px, py), (mx, my) = (B.x(a[0]), B.y(a[1])), (B.x(b[0]), B.y(b[1]))        # first hole = plus
+    cx, cy = (px + mx) / 2, (py + my) / 2
+    turn = math.degrees(math.atan2(py - my, px - mx))                          # the plus lead lies this way
+    r, top = B.CAN_D / 2, P.PCB_T + B.CAN_H
+    arm, wide, high = 1.45, 0.65, 0.3
+    plus = box(-arm, arm, -wide / 2, wide / 2, top, top + high).union(box(-wide / 2, wide / 2, -arm, arm, top, top + high))
+    stripe = (cq.Workplane("XY").circle(r + 0.15).circle(r).extrude(B.CAN_H - 2.0).translate((0, 0, P.PCB_T + 1.0))
+              .intersect(box(-r - 1, -r * math.cos(math.radians(38)), -r, r, P.PCB_T, top)))
+
+    def placed(shape, dx):
+        return (shape.val().translate(cq.Vector(dx, 0, 0)).rotate(cq.Vector(0, 0, 0), cq.Vector(0, 0, 1), turn)
+                .translate(cq.Vector(cx, cy, 0)))
+
+    return [(placed(plus, r - arm - 0.25), "strip"), (placed(stripe, 0), "strip")]
+
+
 def small_part(ref):
     """A resistor, the diode or the small capacitor as it stands on the
     perfboard, as [(shape, family)] in the board's own frame (underside at

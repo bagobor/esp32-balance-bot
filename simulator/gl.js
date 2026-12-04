@@ -47,11 +47,12 @@ export const mat = {
     m[14] = (2 * far * near) / (near - far);
     return m;
   },
-  lookAt(eye, target) {
+  // `up` is 1, or -1 for a camera that has gone over the top and hangs head down.
+  lookAt(eye, target, up = 1) {
     let zx = eye[0] - target[0], zy = eye[1] - target[1], zz = eye[2] - target[2];
     const zl = Math.hypot(zx, zy, zz); zx /= zl; zy /= zl; zz /= zl;
     // x = up (0,1,0) cross z
-    let xx = zz, xz = -zx;
+    let xx = up * zz, xz = -up * zx;
     const xl = Math.hypot(xx, xz); xx /= xl; xz /= xl;
     const yx = zy * xz, yy = zz * xx - zx * xz, yz = -zy * xx;
     const m = mat.identity();
@@ -234,7 +235,7 @@ export class Renderer {
       t[2] + camera.distance * ce * Math.sin(camera.azimuth),
     ];
     const aspect = this.canvas.width / Math.max(1, this.canvas.height);
-    const viewProj = mat.multiply(mat.perspective(0.6, aspect, 0.02, 60), mat.lookAt(eye, t));
+    const viewProj = mat.multiply(mat.perspective(0.6, aspect, 0.02, 60), mat.lookAt(eye, t, ce < 0 ? -1 : 1));
 
     gl.clearColor(...p.sky, 1);
     gl.clearStencil(0);
