@@ -43,7 +43,8 @@ DEPTH = {"vbat": 0.9, "gnd": 2.2, "5v": 3.2, "3v3": 3.9, "en": 4.6, "step": 5.3,
 WIRE_STAGES = [(4, "the battery + wires"), (8, "ground from the battery"), (14, "logic ground and 5 V"),
                (19, "3.3 V"), (29, "the signals"), (39, "the short links")]
 NET_NAMES = {"vbat": "battery +"}                    # where the wiring pictures' key says more than a label needs
-EXPLODE = {1: 30.0, 2: 14.0, 3: 22.0, 5: 40.0}       # by step: how far above the board in the exploded view
+EXPLODE = {1: 30.0, 2: 14.0, 3: 22.0, 5: 40.0}       # by step: how far above the board in the exploded view;
+                                                      # the board itself stays down
 
 SOCKETS = {     # part: (stage of step 1, label, note)
     "esp_socket_J1": (0, "Socket strip, 22 pins", "for the ESP32 board, the row nearer the drivers"),
@@ -130,18 +131,18 @@ def pieces():
                 continue
             if part in ("pcb", "smd") or part.startswith("switch_"):
                 if not fab:
-                    to = piece("board", f"Perfboard, {B.COLS} \u00d7 {B.ROWS} holes", variant, 1)
+                    to = piece("board", f"Perfboard, {B.COLS} \u00d7 {B.ROWS} holes", variant, 1, lift=0.0)
                     shape = _perfboard(shape)
                 else:
                     to = piece("board", "Circuit board, small parts placed", variant, 1,
-                               note="as it comes from the board house: resistors, diode and DIP switches on it")
+                               note="as it comes from the board house: resistors, diode and DIP switches on it", lift=0.0)
             elif part in SOCKETS:
                 stage, label, note = SOCKETS[part]
                 to = piece(part, label, variant, 1, stage, note)
             elif part == "converter":
                 to = piece(part, CONVERTER[0], variant, 2, 0, CONVERTER[1])
             elif part == "imu":                             # the last thing soldered to either board
-                to = piece(part, IMU[0], variant, last, 0 if last == 5 else 1, IMU[1])
+                to = piece(part, IMU[0], variant, last, 0 if last == 5 else 1, IMU[1], lift=EXPLODE[5])
             else:                                           # C1, C2
                 use = next(use for ref, _value, use, *_rest in B.SMALL if ref == part)
                 to = piece(part, "Capacitor, 100 \u00b5F", variant, 3, 0 if fab else 2, f"{part}: {use}; mind its polarity")

@@ -23,6 +23,12 @@ const RIM = rgb('#ffb703'), SHEET = rgb('#f6f8f9'), SIGNAL = rgb('#ffb703'), FAI
 const FOV = 0.6;              // the renderer's vertical field of view, radians
 const STAGE_TIME = 1.15;      // seconds for one stage of a step
 const EXPLODE_TIME = 1.8;     // seconds to pull the whole robot apart
+// A work that is turned over for some steps (a board and its wires) goes together in two phases:
+// the parts go on, then it turns over and the pieces of those steps go on one by one.
+const PARTS_TIME = 3.4;       // seconds for the parts of the first phase
+const PARTS_STAGGER = 0.62;   // how much of that the last part waits before it starts
+const TURN_TIME = 1.5;        // seconds to turn the work over
+const WIRE_TIME = 0.3;        // seconds to lay one wire; the next starts when it is down
 
 // Where the camera looks from in each step of the assembly: [target x, y, z], azimuth, elevation,
 // distance. A page can say otherwise with <section data-view="x y z azimuth elevation distance">.
@@ -131,6 +137,28 @@ async function main() {
   // A step in which the work lies turned over, about its long axis: the solder side of a board.
   const flips = (step) => (model.steps && model.steps[state.board].flip.includes(step) ? 1 : 0);
   const fits = (p) => p.variant === '' || p.variant === state.board;
+  // How the overview of a board plays, if it has steps that turn the work over: `slot` is the
+  // turn of each piece of those steps, `rank` (0..1) how late each other part goes on, and
+  // `parts` and `turn` are where, from 0 (apart) to 1 (together), the first phase and the turn end.
+  const overviewOf = (board) => {
+    const flip = model.steps ? model.steps[board].flip : [];
+    const mine = pieces.filter((p) => p.variant === '' || p.variant === board);
+    const late = mine.filter((p) => flip.includes(p.step));
+    if (!late.length) return null;
+    const key = (p) => p.step * 100 + (p.moves.length ? p.moves[0][1] : 0);
+    const early = mine.filter((p) => !flip.includes(p.step) && p.explode.some((v) => v !== 0));
+    const keys = [...new Set(early.map(key))].sort((a, b) => a - b);
+    const total = PARTS_TIME + TURN_TIME + late.length * WIRE_TIME;
+    return {
+      slot: new Map(late.map((p, i) => [p, i])),
+      rank: new Map(early.map((p) => [p, keys.length > 1 ? keys.indexOf(key(p)) / (keys.length - 1) : 0])),
+      count: late.length, total, parts: PARTS_TIME / total, turn: (PARTS_TIME + TURN_TIME) / total,
+    };
+  };
+  const overviews = { A: overviewOf('A'), B: overviewOf('B') };
+  const overview = () => (state.step === 0 ? overviews[state.board] : null);
+  // How far along the last phase is, counted in pieces: piece i is laid from i to i + 1.
+  const wiring = (ov) => ((1 - state.t - ov.turn) / (1 - ov.turn)) * ov.count;
   // What a step shows: on the bench the shelf in hand, on the robot all that is on it so far.
   const inStep = (p, step) => fits(p) && (step === 0 || (p.step <= step && (!bench[step] || p.group === bench[step])));
   // How high the work must stand to rest on the floor, turned over by `over` (0..1).
@@ -154,6 +182,7 @@ async function main() {
     board,
     t: 1,               // step 0: how far apart the robot is; other steps: how far the step has gone
     playing: 0,         // 0, or the direction t moves in
+    dir: 0,             // step 0: the direction it last played in
     wait: 0,            // seconds before a step starts to play
     fade: true,
   };
@@ -167,7 +196,10 @@ async function main() {
   };
   const camera = { ...viewOf(state.step), target: [...viewOf(state.step).target] };
   let goal = null;                              // the view the camera is easing to
-  let turned = flips(state.step);               // how far the work is turned over, 0..1
+  let turned = flips(state.step);               // how far a step has the work turned over, 0..1
+  // The overview turns the work over by its slider, between its two phases.
+  const phase = () => { const ov = overview(); return ov ? ease((1 - state.t - ov.parts) / (ov.turn - ov.parts)) : 0; };
+  const over = () => Math.max(turned, phase());
   let lift = liftFor(state.step);
   let hover = -1, hoverLabel = null, pinned = null;
 
@@ -181,8 +213,15 @@ async function main() {
       p.at[0] = p.at[1] = p.at[2] = 0;
       p.turn = 0; p.laid = 1;
       if (!p.shown) continue;
-      if (step === 0) {
-        const k = ease(state.t);
+      const ov = overview(), loose = 1 - ease(2 * turned);   // nothing comes off a work that still hangs face down
+      if (ov) {
+        if (ov.slot.has(p)) p.laid = Math.max(0, Math.min(1, wiring(ov) - ov.slot.get(p)));
+        else if (ov.rank.has(p)) {
+          const k = 1 - ease(((1 - state.t) / ov.parts - ov.rank.get(p) * PARTS_STAGGER) / (1 - PARTS_STAGGER));
+          for (let i = 0; i < 3; i++) p.at[i] = p.explode[i] * k * loose;
+        }
+      } else if (step === 0) {
+        const k = ease(state.t) * loose;
         for (let i = 0; i < 3; i++) p.at[i] = p.explode[i] * k;
         if (p.grow !== undefined) p.laid = 1 - ease(3 * state.t);       // the wires come off first
       } else {
@@ -212,10 +251,10 @@ async function main() {
 
   // Where the whole work stands: on the floor, and turned over in a step that asks for it.
   function root() {
-    const up = mat.translate(0, lift, 0);
-    if (!turned) return up;
+    const up = mat.translate(0, lift, 0), by = over();
+    if (!by) return up;
     const [x, y, z] = pivot;
-    return mat.chain(up, mat.translate(x, y, z), mat.rotateZ(Math.PI * turned), mat.translate(-x, -y, -z));
+    return mat.chain(up, mat.translate(x, y, z), mat.rotateZ(Math.PI * by), mat.translate(-x, -y, -z));
   }
 
   function lit() {
@@ -258,7 +297,8 @@ async function main() {
     let busy = false;
     if (state.wait > 0) { state.wait -= dt; busy = true; }
     else if (state.playing) {
-      state.t += state.playing * dt / (state.step ? stages()[state.step] * STAGE_TIME : EXPLODE_TIME);
+      const whole = state.step ? stages()[state.step] * STAGE_TIME : overview() ? overview().total : EXPLODE_TIME;
+      state.t += state.playing * dt / whole;
       if (state.t >= 1 || state.t <= 0) { state.t = Math.max(0, Math.min(1, state.t)); state.playing = 0; }
       busy = true;
       syncProgress();
@@ -277,11 +317,11 @@ async function main() {
       if (far < 0.0015) goal = null;
       busy = true;
     }
-    const over = flips(state.step);
-    if (Math.abs(over - turned) > 0.002) { turned += (over - turned) * k; busy = true; } else turned = over;
-    const high = liftFor(state.step, turned);
+    const want = flips(state.step);
+    if (Math.abs(want - turned) > 0.002) { turned += (want - turned) * k; busy = true; } else turned = want;
+    const by = over(), high = liftFor(state.step, by);
     if (Math.abs(high - lift) > 1e-5) { lift += (high - lift) * k; busy = true; } else lift = high;
-    if (turned !== over) lift = Math.max(lift, high);           // never through the floor on its way over
+    if (by > 0 && by < 1) lift = Math.max(lift, high);          // never through the floor on its way over
     draw();
     last = busy ? now : 0;
     if (busy) invalidate();
@@ -307,6 +347,19 @@ async function main() {
     });
   };
 
+  // Step 0: the way the play button would go, -1 together or 1 apart: on after a pause, and to
+  // the far end from where the slider was put by hand.
+  const heading = () => (state.t >= 1 ? -1 : state.t <= 0 ? 1 : state.dir || (state.t > 0.5 ? -1 : 1));
+  // What a two-phase overview is at, for the line under the title.
+  const doing = () => {
+    const ov = overview(), u = 1 - state.t;
+    if (!ov || u <= 0) return '';
+    if (u < ov.parts) return 'the parts go on';
+    if (u < ov.turn) return 'the board turns over';
+    if (u >= 1) return 'solder side up';
+    return `wire ${Math.max(1, Math.min(ov.count, Math.floor(wiring(ov)) + 1))} of ${ov.count}`;
+  };
+
   function syncProgress() {
     const step = state.step, n = stages()[step], x = state.t * n;
     $('progress').value = Math.round(state.t * 1000);
@@ -318,10 +371,10 @@ async function main() {
     });
     const open = list.findIndex((sub) => x < sub.to - 1e-6);
     const play = $('play');
-    if (step === 0) play.textContent = state.playing ? 'Pause' : state.t > 0.5 ? 'Put together' : 'Take apart';
+    if (step === 0) play.textContent = state.playing ? 'Pause' : heading() < 0 ? 'Put together' : 'Take apart';
     else play.textContent = state.playing || state.wait > 0 ? 'Pause' : state.t >= 1 ? 'Replay' : 'Play';
     $('where-sub').textContent = step === 0
-      ? [`${scope().length} parts`, document.body.dataset.note].filter(Boolean).join(' · ')
+      ? [`${scope().length} parts`, document.body.dataset.note, doing()].filter(Boolean).join(' · ')
       : `Step ${step} of ${lastStep()} · ${open < 0 ? 'done' : `${open + 1} of ${list.length}`}`;
   }
 
@@ -368,9 +421,12 @@ async function main() {
     $('progress').setAttribute('aria-label', step ? 'How far this step has gone' : 'How far apart the parts are');
     const ticks = $('ticks');
     ticks.textContent = '';
-    for (let i = 1; i < stages()[step]; i++) {
+    const marks = [];
+    for (let i = 1; i < stages()[step]; i++) marks.push(i / stages()[step]);
+    if (overview()) marks.push(1 - overview().parts, 1 - overview().turn);      // where its phases meet
+    for (const at of marks) {
       const tick = document.createElement('i');
-      tick.style.left = `${(100 * i) / stages()[step]}%`;
+      tick.style.left = `${100 * at}%`;
       ticks.append(tick);
     }
     const next = new URLSearchParams();
@@ -384,10 +440,11 @@ async function main() {
 
   function go(step, { at = false } = {}) {
     step = Math.max(0, Math.min(lastStep(), step));
+    turned = over();                            // an overview left turned over turns back from there
     state.step = step;
     hover = -1; hoverLabel = null; pinned = null;
     hideTip();
-    if (step === 0) { state.t = 1; state.playing = 0; state.wait = 0; }
+    if (step === 0) { state.t = 1; state.playing = 0; state.wait = 0; state.dir = 0; }
     else { state.t = 0; state.playing = calm || at ? 0 : 1; state.wait = calm || at ? 0 : 0.55; }
     if (at || calm) { turned = flips(step); lift = liftFor(step); }
     look(viewOf(step), at);
@@ -397,7 +454,7 @@ async function main() {
 
   function play() {
     if (state.playing || state.wait > 0) { state.playing = 0; state.wait = 0; }
-    else if (state.step === 0) state.playing = state.t > 0.5 ? -1 : 1;
+    else if (state.step === 0) state.playing = state.dir = heading();
     else { if (state.t >= 1) state.t = 0; state.playing = 1; }
     syncProgress();
     invalidate();
@@ -407,14 +464,19 @@ async function main() {
   $('next').addEventListener('click', () => go(state.step + 1));
   $('play').addEventListener('click', play);
   $('progress').addEventListener('input', (e) => {
-    state.t = e.target.value / 1000; state.playing = 0; state.wait = 0;
+    state.t = e.target.value / 1000; state.playing = 0; state.wait = 0; state.dir = 0;
     syncProgress();
     invalidate();
   });
   document.querySelectorAll('#steps button').forEach((b) => b.addEventListener('click', () => go(+b.dataset.step)));
   // The other board: the same step where it has one, its last step otherwise.
   function pickBoard(which) {
-    state.board = which === 'B' ? 'B' : 'A';
+    which = which === 'B' ? 'B' : 'A';
+    if (which !== state.board && overviews.A !== overviews.B && state.step === 0) {       // they go together differently
+      turned = over();
+      state.t = 1; state.playing = 0; state.dir = 0;
+    }
+    state.board = which;
     hover = -1;
     if (state.step > lastStep()) { go(lastStep()); return; }
     state.t = Math.min(state.t, 1);
@@ -478,8 +540,9 @@ async function main() {
     const ray = unit([f[0] + r[0] * ax + u[0] * ay, f[1] + r[1] * ax + u[1] * ay, f[2] + r[2] * ax + u[2] * ay]);
     place();
     let from = [eye[0], eye[1] - lift, eye[2]], way = ray;                           // the ray in the work's frame
-    if (turned) {
-      const c = Math.cos(Math.PI * turned), s = Math.sin(Math.PI * turned);
+    const by = over();
+    if (by) {
+      const c = Math.cos(Math.PI * by), s = Math.sin(Math.PI * by);
       const back = (v) => [c * v[0] + s * v[1], c * v[1] - s * v[0], v[2]];
       from = back(from.map((v, i) => v - pivot[i])).map((v, i) => v + pivot[i]);
       way = back(ray);
@@ -602,8 +665,8 @@ async function main() {
   window.__asm = {
     state, pieces, camera, go, play, pick, draw,
     get stages() { return stages(); },
-    set(t) { state.t = Math.max(0, Math.min(1, t)); state.playing = 0; state.wait = 0; syncProgress(); draw(); },
-    board(which) { pickBoard(which); turned = flips(state.step); lift = liftFor(state.step); goal = null; Object.assign(camera, viewOf(state.step), { target: [...viewOf(state.step).target] }); draw(); },
+    set(t) { state.t = Math.max(0, Math.min(1, t)); state.playing = 0; state.wait = 0; turned = flips(state.step); lift = liftFor(state.step, over()); syncProgress(); draw(); },
+    board(which) { pickBoard(which); turned = flips(state.step); lift = liftFor(state.step, over()); goal = null; Object.assign(camera, viewOf(state.step), { target: [...viewOf(state.step).target] }); draw(); },
     subs: () => subs().map(({ from, to }) => [from, to]),
   };
 }
