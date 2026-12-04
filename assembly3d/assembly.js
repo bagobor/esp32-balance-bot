@@ -1,7 +1,9 @@
 // The assembly guide in 3D: every part of the robot as hardware/cad builds
 // it, fitted step by step. The parts and the way each one goes on come from
 // parts.bin (hardware/cad/asmmesh.py describes the file); the steps' text is
-// in index.html. Drawn with the simulator's renderer. No dependencies.
+// in index.html. board.html plays the soldering of the board the same way,
+// from board.bin (hardware/cad/soldermesh.py): a page names its file in
+// <body data-parts>. Drawn with the simulator's renderer. No dependencies.
 import { mat, rgb, Renderer } from '../simulator/gl.js';
 
 const $ = (id) => document.getElementById(id);
@@ -15,14 +17,15 @@ const FAMILY = {
   printed: '#f3f5f7', tire: '#22304d', motor: '#33415c', steel: '#b4bec9', pcb: '#1f8a7d', socket: '#22304d',
   module: '#33415c', driver: '#d62828', battery: '#5a6878', strap: '#d62828', black: '#22304d', blue: '#2a5fb0',
   strip: '#e9ebe6', led: '#cfd4d6', terminal: '#3f9b63', fuse: '#d9a25f',
-  wire_red: '#d62828', wire_black: '#1b2536', wire_green: '#2f9e5b', wire_blue: '#2a5fb0', xt60: '#f2c230',
+  resistor: '#c8a27a', wire_red: '#d62828', wire_black: '#1b2536', wire_green: '#2f9e5b', wire_blue: '#2a5fb0', xt60: '#f2c230',
 };
 const RIM = rgb('#ffb703'), SHEET = rgb('#f6f8f9'), SIGNAL = rgb('#ffb703'), FAINT = rgb('#93a0ae');
 const FOV = 0.6;              // the renderer's vertical field of view, radians
 const STAGE_TIME = 1.15;      // seconds for one stage of a step
 const EXPLODE_TIME = 1.8;     // seconds to pull the whole robot apart
 
-// Where the camera looks from in each step: [target x, y, z], azimuth, elevation, distance.
+// Where the camera looks from in each step of the assembly: [target x, y, z], azimuth, elevation,
+// distance. A page can say otherwise with <section data-view="x y z azimuth elevation distance">.
 // Steps 1 to 4 are done on the bench: only the shelf in hand is shown, lying on the floor.
 const VIEWS = [
   { target: [0.0, 0.145, 0], azimuth: 0.78, elevation: 0.30, distance: 1.0 },
@@ -40,13 +43,15 @@ const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[
 
 // ----------------------------------------------------------------- the parts
 async function loadParts(renderer) {
-  const response = await fetch('parts.bin');
-  if (!response.ok) throw new Error(`parts.bin: ${response.status}`);
+  const name = document.body.dataset.parts || 'parts.bin';
+  const response = await fetch(name);
+  if (!response.ok) throw new Error(`${name}: ${response.status}`);
   const file = await response.arrayBuffer();
   const view = new DataView(file);
-  if (file.byteLength < 8 || view.getUint32(0, true) !== 0x31414242) throw new Error('parts.bin is not a parts file');
+  if (file.byteLength < 8 || view.getUint32(0, true) !== 0x31414242) throw new Error(`${name} is not a parts file`);
   const start = 8 + view.getUint32(4, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 8, start - 8)));
+  const paint = { ...FAMILY, ...head.colors };
   const pieces = head.pieces.map((p) => ({
     ...p, meshes: [], min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity], at: [0, 0, 0], shown: false,
     turn: 0,            // radians about the upright line through swing.pivot: a motor on its way in
@@ -81,9 +86,9 @@ async function loadParts(renderer) {
     renderer.shape(shape, { tris, lines });
     // The wheels are printed in their own colour, as in the simulator.
     const rim = piece.name.startsWith('wheel') && mesh.family === 'printed';
-    piece.meshes.push({ shape, tris, tube: !!mesh.tube, color: rim ? RIM : rgb(FAMILY[mesh.family] || FAMILY.printed) });
+    piece.meshes.push({ shape, tris, tube: !!mesh.tube, color: rim ? RIM : rgb(paint[mesh.family] || paint.printed) });
   });
-  return { ground: head.ground, bench: head.bench, pieces };
+  return { bench: head.bench || [], steps: head.steps, pivot: head.pivot || [0, 0, 0], pieces };
 }
 
 // ---------------------------------------------------------------------- main
@@ -99,43 +104,70 @@ async function main() {
     return;
   }
   const model = await loadParts(renderer);
-  const pieces = model.pieces, bench = model.bench;
-  const LAST = bench.length - 1;
+  const pieces = model.pieces, bench = model.bench, pivot = model.pivot;
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // How many stages each step has, and how high the robot stands on the floor in it.
-  const stages = [1];
-  for (let s = 1; s <= LAST; s++) {
-    let n = 0;
-    for (const p of pieces) {
-      for (const move of p.moves) if (move[0] === s) n = Math.max(n, move[1] + 1);
-      if (p.step !== s) continue;
-      if (p.pop !== undefined) n = Math.max(n, p.pop + 1);
-      if (p.grow !== undefined) n = Math.max(n, p.grow + 1);
-      if (p.swing) n = Math.max(n, p.swing.stage + 2);
+  // The two boards can take a different number of steps, and of stages in a step.
+  const lastOf = (board) => (model.steps ? model.steps[board].count : bench.length - 1);
+  const stagesOf = (board) => {
+    const out = [1];
+    for (let s = 1; s <= lastOf(board); s++) {
+      let n = 0;
+      for (const p of pieces) {
+        if (p.variant !== '' && p.variant !== board) continue;
+        for (const move of p.moves) if (move[0] === s) n = Math.max(n, move[1] + 1);
+        if (p.step !== s) continue;
+        if (p.pop !== undefined) n = Math.max(n, p.pop + 1);
+        if (p.grow !== undefined) n = Math.max(n, p.grow + 1);
+        if (p.swing) n = Math.max(n, p.swing.stage + 2);
+      }
+      out.push(Math.max(1, n));
     }
-    stages.push(Math.max(1, n));
-  }
+    return out;
+  };
+  const counts = { A: stagesOf('A'), B: stagesOf('B') };
+  const stages = () => counts[state.board];
+  const lastStep = () => lastOf(state.board);
+  // A step in which the work lies turned over, about its long axis: the solder side of a board.
+  const flips = (step) => (model.steps && model.steps[state.board].flip.includes(step) ? 1 : 0);
   const fits = (p) => p.variant === '' || p.variant === state.board;
   // What a step shows: on the bench the shelf in hand, on the robot all that is on it so far.
   const inStep = (p, step) => fits(p) && (step === 0 || (p.step <= step && (!bench[step] || p.group === bench[step])));
-  const liftFor = (step) => {
+  // How high the work must stand to rest on the floor, turned over by `over` (0..1).
+  const liftFor = (step, over = flips(step)) => {
     let low = Infinity;
-    for (const p of pieces) if (inStep(p, step)) low = Math.min(low, p.min[1]);
+    const c = Math.cos(Math.PI * over), s = Math.sin(Math.PI * over);
+    for (const p of pieces) {
+      if (!inStep(p, step)) continue;
+      if (!over) { low = Math.min(low, p.min[1]); continue; }
+      for (const x of [p.min[0], p.max[0]]) {
+        for (const y of [p.min[1], p.max[1]]) low = Math.min(low, s * (x - pivot[0]) + c * (y - pivot[1]) + pivot[1]);
+      }
+    }
     return -low;
   };
 
   const query = new URLSearchParams(location.search);
+  const board = (query.get('board') || '').toUpperCase() === 'B' ? 'B' : 'A';
   const state = {
-    step: Math.max(0, Math.min(LAST, parseInt(query.get('step'), 10) || 0)),
-    board: (query.get('board') || '').toUpperCase() === 'B' ? 'B' : 'A',
+    step: Math.max(0, Math.min(lastOf(board), parseInt(query.get('step'), 10) || 0)),
+    board,
     t: 1,               // step 0: how far apart the robot is; other steps: how far the step has gone
     playing: 0,         // 0, or the direction t moves in
     wait: 0,            // seconds before a step starts to play
     fade: true,
   };
-  const camera = { ...VIEWS[state.step], target: [...VIEWS[state.step].target] };
+  const sections = [...document.querySelectorAll('.step')];
+  const sectionOf = (step) => sections.find((s) => +s.dataset.step === step && (!s.dataset.variant || s.dataset.variant === state.board));
+  const viewOf = (step) => {
+    const own = sectionOf(step).dataset.view;
+    if (!own) return VIEWS[step];
+    const [x, y, z, azimuth, elevation, distance] = own.trim().split(/\s+/).map(Number);
+    return { target: [x, y, z], azimuth, elevation, distance };
+  };
+  const camera = { ...viewOf(state.step), target: [...viewOf(state.step).target] };
   let goal = null;                              // the view the camera is easing to
+  let turned = flips(state.step);               // how far the work is turned over, 0..1
   let lift = liftFor(state.step);
   let hover = -1, hoverLabel = null, pinned = null;
 
@@ -143,7 +175,7 @@ async function main() {
   const scope = () => pieces.filter((p) => fits(p) && (state.step === 0 || p.step === state.step));
 
   function place() {
-    const step = state.step, n = stages[step], x = state.t * n;
+    const step = state.step, n = stages()[step], x = state.t * n;
     for (const p of pieces) {
       p.shown = inStep(p, step);
       p.at[0] = p.at[1] = p.at[2] = 0;
@@ -174,9 +206,16 @@ async function main() {
           p.at[2] += (c * w.axis[2] - s * w.axis[0]) * away;
         }
       }
-      if (p.laid <= 0) { p.shown = false; continue; }
-      p.at[1] += lift;
+      if (p.laid <= 0) p.shown = false;
     }
+  }
+
+  // Where the whole work stands: on the floor, and turned over in a step that asks for it.
+  function root() {
+    const up = mat.translate(0, lift, 0);
+    if (!turned) return up;
+    const [x, y, z] = pivot;
+    return mat.chain(up, mat.translate(x, y, z), mat.rotateZ(Math.PI * turned), mat.translate(-x, -y, -z));
   }
 
   function lit() {
@@ -189,10 +228,10 @@ async function main() {
 
   function draw() {
     place();
-    const marked = lit();
+    const marked = lit(), base = root();
     pieces.forEach((p, i) => {
       if (!p.shown) return;
-      let model = mat.translate(p.at[0], p.at[1], p.at[2]);
+      let model = mat.multiply(base, mat.translate(p.at[0], p.at[1], p.at[2]));
       if (p.turn) {
         const [x, y, z] = p.swing.pivot;
         model = mat.chain(model, mat.translate(x, y, z), mat.rotateY(p.turn), mat.translate(-x, -y, -z));
@@ -219,7 +258,7 @@ async function main() {
     let busy = false;
     if (state.wait > 0) { state.wait -= dt; busy = true; }
     else if (state.playing) {
-      state.t += state.playing * dt / (state.step ? stages[state.step] * STAGE_TIME : EXPLODE_TIME);
+      state.t += state.playing * dt / (state.step ? stages()[state.step] * STAGE_TIME : EXPLODE_TIME);
       if (state.t >= 1 || state.t <= 0) { state.t = Math.max(0, Math.min(1, state.t)); state.playing = 0; }
       busy = true;
       syncProgress();
@@ -238,8 +277,11 @@ async function main() {
       if (far < 0.0015) goal = null;
       busy = true;
     }
-    const high = liftFor(state.step);
+    const over = flips(state.step);
+    if (Math.abs(over - turned) > 0.002) { turned += (over - turned) * k; busy = true; } else turned = over;
+    const high = liftFor(state.step, turned);
     if (Math.abs(high - lift) > 1e-5) { lift += (high - lift) * k; busy = true; } else lift = high;
+    if (turned !== over) lift = Math.max(lift, high);           // never through the floor on its way over
     draw();
     last = busy ? now : 0;
     if (busy) invalidate();
@@ -254,10 +296,9 @@ async function main() {
   }
 
   // ------------------------------------------------------------- the panel
-  const sections = [...document.querySelectorAll('.step')];
   const subs = () => {
-    const section = sections[state.step];
-    const items = [...section.querySelectorAll('.subs > li')];
+    const items = [...sectionOf(state.step).querySelectorAll('.subs > li')]
+      .filter((li) => !li.dataset.variant || li.dataset.variant === state.board);
     let from = 0;
     return items.map((li) => {
       const span = parseInt(li.dataset.stages || '1', 10), entry = { li, from, to: from + span };
@@ -267,7 +308,7 @@ async function main() {
   };
 
   function syncProgress() {
-    const step = state.step, n = stages[step], x = state.t * n;
+    const step = state.step, n = stages()[step], x = state.t * n;
     $('progress').value = Math.round(state.t * 1000);
     const list = step ? subs() : [];
     list.forEach((sub) => {
@@ -280,8 +321,8 @@ async function main() {
     if (step === 0) play.textContent = state.playing ? 'Pause' : state.t > 0.5 ? 'Put together' : 'Take apart';
     else play.textContent = state.playing || state.wait > 0 ? 'Pause' : state.t >= 1 ? 'Replay' : 'Play';
     $('where-sub').textContent = step === 0
-      ? `${scope().length} parts · every screw is an M3`
-      : `Step ${step} of ${LAST} · ${open < 0 ? 'done' : `${open + 1} of ${list.length}`}`;
+      ? [`${scope().length} parts`, document.body.dataset.note].filter(Boolean).join(' · ')
+      : `Step ${step} of ${lastStep()} · ${open < 0 ? 'done' : `${open + 1} of ${list.length}`}`;
   }
 
   function syncParts() {
@@ -315,21 +356,21 @@ async function main() {
 
   function sync() {
     const step = state.step;
-    sections.forEach((section, i) => { section.hidden = i !== step; });
     document.querySelectorAll('#steps button').forEach((b) => {
       if (+b.dataset.step === step) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
     });
     document.querySelectorAll('#board button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.board === state.board)));
     document.querySelectorAll('[data-variant]').forEach((el) => { el.hidden = el.dataset.variant !== state.board; });
-    $('where-title').textContent = sections[step].dataset.title;
+    sections.forEach((section) => { section.hidden = section !== sectionOf(step); });
+    $('where-title').textContent = sectionOf(step).dataset.title;
     $('prev').disabled = step === 0;
-    $('next').disabled = step === LAST;
+    $('next').disabled = step === lastStep();
     $('progress').setAttribute('aria-label', step ? 'How far this step has gone' : 'How far apart the parts are');
     const ticks = $('ticks');
     ticks.textContent = '';
-    for (let i = 1; i < stages[step]; i++) {
+    for (let i = 1; i < stages()[step]; i++) {
       const tick = document.createElement('i');
-      tick.style.left = `${(100 * i) / stages[step]}%`;
+      tick.style.left = `${(100 * i) / stages()[step]}%`;
       ticks.append(tick);
     }
     const next = new URLSearchParams();
@@ -342,14 +383,14 @@ async function main() {
   }
 
   function go(step, { at = false } = {}) {
-    step = Math.max(0, Math.min(LAST, step));
+    step = Math.max(0, Math.min(lastStep(), step));
     state.step = step;
     hover = -1; hoverLabel = null; pinned = null;
     hideTip();
     if (step === 0) { state.t = 1; state.playing = 0; state.wait = 0; }
     else { state.t = 0; state.playing = calm || at ? 0 : 1; state.wait = calm || at ? 0 : 0.55; }
-    if (at) lift = liftFor(step);
-    look(VIEWS[step], at);
+    if (at || calm) { turned = flips(step); lift = liftFor(step); }
+    look(viewOf(step), at);
     sync();
     invalidate();
   }
@@ -371,18 +412,23 @@ async function main() {
     invalidate();
   });
   document.querySelectorAll('#steps button').forEach((b) => b.addEventListener('click', () => go(+b.dataset.step)));
-  document.querySelectorAll('#board button').forEach((b) => b.addEventListener('click', () => {
-    state.board = b.dataset.board;
+  // The other board: the same step where it has one, its last step otherwise.
+  function pickBoard(which) {
+    state.board = which === 'B' ? 'B' : 'A';
     hover = -1;
+    if (state.step > lastStep()) { go(lastStep()); return; }
+    state.t = Math.min(state.t, 1);
+    look(viewOf(state.step));
     sync();
     invalidate();
-  }));
+  }
+  document.querySelectorAll('#board button').forEach((b) => b.addEventListener('click', () => pickBoard(b.dataset.board)));
   $('fade').addEventListener('change', (e) => { state.fade = e.target.checked; invalidate(); });
   sections.forEach((section) => section.addEventListener('click', (e) => {
     const li = e.target.closest('.subs > li');
     if (!li || e.target.closest('a')) return;
     const sub = subs().find((entry) => entry.li === li);
-    state.t = sub.from / stages[state.step];
+    state.t = sub.from / stages()[state.step];
     state.playing = 1; state.wait = 0;
     syncProgress();
     invalidate();
@@ -431,16 +477,23 @@ async function main() {
     const th = Math.tan(FOV / 2), ax = nx * th * (rect.width / rect.height), ay = ny * th;
     const ray = unit([f[0] + r[0] * ax + u[0] * ay, f[1] + r[1] * ax + u[1] * ay, f[2] + r[2] * ax + u[2] * ay]);
     place();
+    let from = [eye[0], eye[1] - lift, eye[2]], way = ray;                           // the ray in the work's frame
+    if (turned) {
+      const c = Math.cos(Math.PI * turned), s = Math.sin(Math.PI * turned);
+      const back = (v) => [c * v[0] + s * v[1], c * v[1] - s * v[0], v[2]];
+      from = back(from.map((v, i) => v - pivot[i])).map((v, i) => v + pivot[i]);
+      way = back(ray);
+    }
     let best = Infinity, found = -1;
     pieces.forEach((p, n) => {
       if (!p.shown) return;
-      let o = [eye[0] - p.at[0], eye[1] - p.at[1], eye[2] - p.at[2]], d = ray;       // the ray in the piece's own frame
+      let o = [from[0] - p.at[0], from[1] - p.at[1], from[2] - p.at[2]], d = way;    // and in the piece's own
       if (p.turn) {
         const c = Math.cos(p.turn), s = Math.sin(p.turn), [x, y, z] = p.swing.pivot;
         const back = (v) => [c * v[0] - s * v[2], v[1], s * v[0] + c * v[2]];
         o = back([o[0] - x, o[1] - y, o[2] - z]);
         o = [o[0] + x, o[1] + y, o[2] + z];
-        d = back(ray);
+        d = back(way);
       }
       let near = 0, far = best;
       for (let i = 0; i < 3; i++) {                                           // its box first
@@ -476,7 +529,7 @@ async function main() {
   function showTip(n, clientX, clientY) {
     const p = pieces[n], rect = canvas.getBoundingClientRect();
     tip.textContent = p.label;
-    const note = p.kind === 'printed' ? 'printed' : state.step > 0 && p.step < state.step ? `from step ${p.step}` : '';
+    const note = p.note || (p.kind === 'printed' ? 'printed' : state.step > 0 && p.step < state.step ? `from step ${p.step}` : '');
     if (note) { const small = document.createElement('small'); small.textContent = note; tip.append(small); }
     tip.hidden = false;
     const x = Math.min(rect.width - tip.offsetWidth - 8, Math.max(8, clientX - rect.left + 14));
@@ -539,7 +592,7 @@ async function main() {
     hideTip();
     invalidate();
   }, { passive: false });
-  canvas.addEventListener('dblclick', () => { look(VIEWS[state.step]); invalidate(); });
+  canvas.addEventListener('dblclick', () => { look(viewOf(state.step)); invalidate(); });
   new ResizeObserver(invalidate).observe(canvas);
 
   go(state.step, { at: true });
@@ -547,9 +600,10 @@ async function main() {
 
   // For tests and for trying things from the console.
   window.__asm = {
-    state, pieces, stages, camera, go, play, pick, draw,
+    state, pieces, camera, go, play, pick, draw,
+    get stages() { return stages(); },
     set(t) { state.t = Math.max(0, Math.min(1, t)); state.playing = 0; state.wait = 0; syncProgress(); draw(); },
-    board(which) { state.board = which === 'B' ? 'B' : 'A'; sync(); draw(); },
+    board(which) { pickBoard(which); turned = flips(state.step); lift = liftFor(state.step); goal = null; Object.assign(camera, viewOf(state.step), { target: [...viewOf(state.step).target] }); draw(); },
     subs: () => subs().map(({ from, to }) => [from, to]),
   };
 }

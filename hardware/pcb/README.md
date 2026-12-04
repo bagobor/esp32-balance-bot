@@ -476,6 +476,8 @@ with steps 1 and 2 and the capacitors of step 4.
    on its pin header
 5. set the [switches](#switches-for-the-driver-type) for your drivers
 
+Steps 2 to 4 can be played [in 3D](https://bagobor.github.io/esp32-balance-bot/assembly3d/board.html?board=b), part by part.
+
 Still on the bench, screw the two leads of the battery plug into `B+` and
 `B-` and the switch's two wires into the `SW` terminals, and push in the
 fuse last. Then do the [checks before first power](../../docs/wiring.md#check-before-first-power).

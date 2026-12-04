@@ -63,7 +63,8 @@ under the ESP32 board. In both:
 
 Solder the perfboard following [wiring.md](wiring.md#method-a-the-perfboard).
 It shows where every part and every wire goes, and the order to solder
-them in.
+them in. The same order can be played
+[in 3D](https://bagobor.github.io/esp32-balance-bot/assembly3d/board.html), wire by wire.
 
 ![Where every part goes on the perfboard](img/board_layout.png)
 

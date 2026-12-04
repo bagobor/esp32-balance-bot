@@ -14,7 +14,7 @@ What goes in:
     docs/img/             the pictures
     hardware/stl/         the printable parts
     simulator/, remote/   the two pages, as they are
-    assembly3d/           the assembly guide in 3D, as it is
+    assembly3d/           the assembly and soldering guides in 3D, as they are
 
 The site keeps the repository's layout, so a link from one guide to another
 only changes its ending.  A link to a file that is not part of the site (a
