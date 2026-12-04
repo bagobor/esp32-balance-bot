@@ -61,9 +61,10 @@ LEFT_TO_BUILDER = [
     ("F1", "blade fuse ATO/ATC 5 A (Littelfuse 0287005.L), pushed into XF1 by the builder"),
 ]
 # KiCad's footprint at 0 degrees versus JLCPCB's: the DIP switch's KiCad
-# footprint has its rows of pins along y, JLCPCB's along x (pin 1 at the
-# left of the lower row).  The others agree.
-JLC_TURN = {"SW_DIP_SPSTx04_SMD_P2.54mm_W8.89mm_YE_DSIC04LSGET": -90}
+# footprint has its rows of pins along y with pin 1 at the top left;
+# JLCPCB's has them along x with pin 1 at the right of the upper row (seen
+# in JLCPCB's placement preview, 3 December 2026).  The others agree.
+JLC_TURN = {"SW_DIP_SPSTx04_SMD_P2.54mm_W8.89mm_YE_DSIC04LSGET": 90}
 
 
 def kicad_cli():

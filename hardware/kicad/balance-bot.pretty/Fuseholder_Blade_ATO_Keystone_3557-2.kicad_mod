@@ -124,4 +124,15 @@
 		(uuid "975721a4-3840-52c2-8bb1-b39f21f74ca0")
 	)
 	(embedded_fonts no)
+	(model "${KIPRJMOD}/balance-bot.3dshapes/Fuseholder_Blade_ATO_Keystone_3557-2.wrl"
+		(offset
+			(xyz 0 0 0)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
 )

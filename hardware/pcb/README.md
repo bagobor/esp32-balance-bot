@@ -188,17 +188,29 @@ Going by JLCPCB's help pages:
 
 The placement file gives each part's centre in millimetres from the
 board's lower left corner, the same origin as the fabrication files, and
-its rotation anticlockwise. All eight are at rotation 0: the six with two
-pads lie along the board's long side, the diode's bar on the left; the
-switches have their rows of leads along it, pin 1 at the left of the row
-nearer the board's rear edge.
+its rotation anticlockwise. The six with two pads are at rotation 0,
+along the board's long side, the diode's bar on the left. The switches
+are at 180: they have their rows of leads along the long side too, pin 1
+at the left of the row nearer the board's rear edge, but JLCPCB's
+footprint of C54950 has its pin 1 at the other end (its preview showed
+the switches the wrong way round at 0, in December 2026).
 
-What this costs has not been quoted. Price lists that others have written
-up (late 2026) put JLCPCB's low-cost assembly at about 8 USD for setup,
-about 1.50 USD for the paste stencil and a fraction of a cent per solder
-joint, plus the parts, which cost cents; a part from outside the Basic
-list adds about 3 USD per kind, which here is the switch. The board
-house's own price page is what counts.
+JLCPCB quoted these files on 3 December 2026, for 5 boards with all 5
+assembled, low-cost assembly, lead-free HASL, everything else as above:
+
+| | USD |
+|---|---:|
+| 5 boards | 3.20 |
+| assembly setup | 8.24 |
+| paste stencil | 1.55 |
+| parts (7 lines, 40 parts) | 4.21 |
+| Extended part fee (the switch) | 3.09 |
+| placing and soldering | 0.24 |
+| nitrogen reflow | 0.91 |
+| **total before shipping** | **21.44** |
+
+Shipping by UPS was estimated at about 25.50 USD more. Prices
+change; the board house's own quote is what counts.
 
 ### Everything soldered in
 
@@ -274,8 +286,12 @@ A replacement works if it keeps to this:
   from the socket `J1`), and the terminal block, the fuse holder and the
   fuse stay at least 0.5 mm clear of the boards that plug in, of the ESP32
   board's antenna, the capacitors and the heads of the mounting screws.
-- **No assembled board has been ordered**, and nothing has been uploaded
-  to JLCPCB or PCBWay. No price was quoted.
+- **No assembled board has been ordered.** The files went through
+  JLCPCB's upload on 3 December 2026 for the quote above: the archive was
+  read as a 2-layer board of 82 × 54 mm, all seven lines of the short
+  list matched the expected stock numbers, and the placement preview
+  showed `D1` the right way round and both switches turned 180° (the
+  placement file now turns them; see step 5). Nothing went to PCBWay.
 - The six stock numbers were read one by one on JLCPCB's part pages in
   December 2026, each marked Basic there. None of those pages showed how
   many are in stock, and which parts are Basic changes over time: step 4
@@ -293,8 +309,9 @@ A replacement works if it keeps to this:
 - The switch's pads are drawn from the dimensions on the drawings of the
   DSIC04LSGET and the KAE04TGGT (lead span, lead width, body), not from a
   land pattern either maker publishes; its height is read from those
-  drawings' side views. Which way round JLCPCB's own footprint of C54950
-  turns pin 1 is not known: step 5 above is the check.
+  drawings' side views. JLCPCB's own footprint of C54950 turns pin 1 the
+  other way from KiCad's, which the placement file allows for; step 5
+  above is still the check.
 
 ## What is on it
 
@@ -388,9 +405,11 @@ value beside them. What is different:
   the + side: battery +, the + leg of C1 and C2 and the converter's `IN+`.
 
 The pictures are KiCad's 3D renders of the board, with KiCad's own models
-of the parts. The fuse holder has no model there, so only its four pads
-show; the DIP switches are drawn with KiCad's nearest model, a slightly
-different size.
+of the parts. The DIP switches are drawn with KiCad's nearest model, a
+slightly different size. KiCad has no model of the fuse holder, so it is
+a plain box with a 5 A fuse in it, drawn for this board by
+[`make_fuseholder.py`](../kicad/balance-bot.3dshapes/make_fuseholder.py):
+the right size, none of the detail.
 
 ### Switches for the driver type
 

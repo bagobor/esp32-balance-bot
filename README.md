@@ -21,6 +21,7 @@ The repository holds everything:
 | [3D models](hardware/stl) | six printable parts, no supports, fit a 180 mm bed; [STEP](hardware/step) and the [CadQuery source](hardware/cad) included |
 | [Assembly guide](docs/assembly.md) | five illustrated steps |
 | [Wiring](docs/wiring.md) | power and signal diagrams, the board hole by hole, driver settings |
+| [Circuit board](hardware/pcb/README.md) | the same board to order instead of a perfboard: a [KiCad 10 project](hardware/kicad), Gerbers, and the files to have the small parts soldered on |
 | [Firmware](docs/firmware.md) | flashing, first start, safety behaviour |
 | [Remote control](remote/index.html) | a web page served by the robot itself; nothing to install on the phone |
 | [Simulator](docs/simulator.md) | the robot's real control code balancing a physics model in the browser |
@@ -78,6 +79,18 @@ cd firmware
 pio run -t upload
 ```
 
+### The circuit board
+
+![The circuit board, revision 7, as KiCad renders it](docs/img/pcb_3d.png)
+
+Revision 7, 82 × 54 mm, two layers. The ESP32-S3 board, the two stepper
+drivers and the MPU6050 plug into its sockets; the resistors, the diode,
+a capacitor and the two DIP switches are surface-mount parts a board house
+can solder on. JLCPCB quoted 5 boards with all 5 assembled at 21.44 USD
+before shipping (December 2026). [hardware/pcb](hardware/pcb/README.md)
+has the files to upload and the settings to choose;
+[hardware/kicad](hardware/kicad) is the source.
+
 ## How it is organised
 
 ```
@@ -90,7 +103,8 @@ firmware/    PlatformIO project: sensors, step pulses, WiFi, the control loop
 remote/      the remote-control page (one HTML file, packed into the firmware)
 simulator/   the browser simulator
 hardware/    parts list, STL and STEP files, CadQuery source,
-             pcb/: the circuit board's fabrication files
+             kicad/: the circuit board's KiCad project,
+             pcb/: its fabrication and assembly files
 tools/       serve.py: local server that connects the simulator and the remote
              site.py: builds the web site from site/, the guides and the two pages
 site/        the site's front page, page template and stylesheet

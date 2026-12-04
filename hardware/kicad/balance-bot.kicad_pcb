@@ -3986,6 +3986,17 @@
 			(uuid "5d4eb138-3e24-5731-b9f6-ba815068e82c")
 		)
 		(embedded_fonts no)
+		(model "${KIPRJMOD}/balance-bot.3dshapes/Fuseholder_Blade_ATO_Keystone_3557-2.wrl"
+			(offset
+				(xyz 0 0 0)
+			)
+			(scale
+				(xyz 1 1 1)
+			)
+			(rotate
+				(xyz 0 0 0)
+			)
+		)
 	)
 	(footprint "balance-bot:PinSocket_1x08_P2.54mm_Vertical"
 		(layer "F.Cu")

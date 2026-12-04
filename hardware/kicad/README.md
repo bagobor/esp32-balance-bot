@@ -9,6 +9,7 @@ order with [`export.py`](export.py).
 | `balance-bot.kicad_pcb` | every part as a footprint at its place, every track and via with its net, the mounting holes, the outline, both silkscreens, the ground fill as a zone on both layers, the teardrops, and the keep-outs as rule areas |
 | `balance-bot.kicad_sch` | one sheet: a symbol for every part, joined by net labels named as the board's nets. Each symbol carries what the parts lists need: `Manufacturer`, `MPN`, `LCSC` (for the parts a machine places), `Description`, `Package` and `Note` (polarity, where it goes) |
 | `balance-bot.pretty/` | the footprints the schematic and the board use, with KiCad's 3D models |
+| `balance-bot.3dshapes/` | a plain 3D model of the fuse holder, which KiCad lacks, and [`make_fuseholder.py`](balance-bot.3dshapes/make_fuseholder.py) that writes it |
 | `balance-bot.kicad_pro` | the design rules: 0.2 mm clearance, 0.3 mm tracks, 0.5 mm to the edge, 0.4 mm holes, 0.8 mm vias |
 | `balance-bot.kicad_dru` | custom rules: the few part pairs allowed closer than their courtyards (below) |
 | `fp-lib-table` | points KiCad at `balance-bot.pretty` |
