@@ -31,6 +31,24 @@ jobs:
           pip install "markdown-it-py>=3,<5"
           python3 tools/site.py
 
+  board:
+    name: Circuit board checks
+    runs-on: ubuntu-latest
+    container:
+      image: kicad/kicad:10.0
+      options: --user root
+    steps:
+      - uses: actions/checkout@v4
+      # a fresh container has no KiCad settings, so the electrical rules check would report
+      # every symbol's library as missing: install KiCad's own default library tables
+      - name: KiCad library tables
+        run: |
+          dir="${XDG_CONFIG_HOME:-$HOME/.config}/kicad/10.0"
+          mkdir -p "$dir"
+          cp /usr/share/kicad/template/sym-lib-table /usr/share/kicad/template/fp-lib-table "$dir/"
+      - name: Design rules, schematic parity, electrical rules, outline and mounting holes
+        run: python3 hardware/kicad/export.py --check-only
+
   firmware:
     name: Firmware build
     runs-on: ubuntu-latest

@@ -212,7 +212,7 @@ the board to the left.
 
 ![The circuit board from above](img/pcb_top.png)
 
-![The circuit board as a 3D model, with the fuse in its holder](img/pcb_3d.png)
+![The circuit board as a 3D model, rendered by KiCad](img/pcb_3d.png)
 
 Instead of wiring a perfboard you can have the board made: two layers,
 82 × 54 mm, the same parts in the same places and no wires to solder. The
