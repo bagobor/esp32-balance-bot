@@ -10,7 +10,7 @@ What to buy for it is in the parts list under
 [Electronics, method B](../BOM.md#electronics-method-b-circuit-board);
 how to [order](#order-it-assembled) and [solder](#soldering) it is on this
 page; where it goes in the robot is in the
-[assembly guide](../../docs/assembly.md#3-electronics).
+[assembly guide](../../docs/assembly.md#1-the-board).
 
 Revision 2 added a screw terminal block for the
 battery and the switch, and a holder for the fuse. Revision 3 makes the
@@ -476,13 +476,13 @@ with steps 1 and 2 and the capacitors of step 4.
    on its pin header
 5. set the [switches](#switches-for-the-driver-type) for your drivers
 
-In the robot, screw the board to its posts before plugging in the ESP32
-board, which covers part of the rear left screw. Then screw the two leads
-of the battery plug into `B+` and `B-` and the switch's two wires into the
-`SW` terminals, and push in the fuse last.
+Still on the bench, screw the two leads of the battery plug into `B+` and
+`B-` and the switch's two wires into the `SW` terminals, and push in the
+fuse last. Then do the [checks before first power](../../docs/wiring.md#check-before-first-power).
 
-Then do the [checks before first power](../../docs/wiring.md#check-before-first-power)
-and mount the board as in the [assembly guide](../../docs/assembly.md#3-electronics).
+The [assembly guide](../../docs/assembly.md#1-the-board) goes on from
+there. Screw the board to the posts of its shelf before plugging in the
+ESP32 board, which covers part of the rear left screw.
 
 ### Soldering it as a beginner (15 and up)
 

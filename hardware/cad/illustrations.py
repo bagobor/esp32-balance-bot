@@ -8,8 +8,13 @@ from render import render
 SIZE = (1600, 1200)
 
 
-def _scene(items, upto=5, exploded=False):
+def _scene(items, upto=7, exploded=False):
     return [(i.shape, i.family, i.explode if exploded else (0, 0, 0)) for i in items if i.step <= upto]
+
+
+def _shelf(items, group):
+    """One shelf with all that is fitted to it on the bench."""
+    return [(i.shape, i.family, (0, 0, 0)) for i in items if i.group == group]
 
 
 def _anchor(items, name, at=(0.5, 0.5, 1.0)):
@@ -100,11 +105,12 @@ def render_all(items, out_dir, log=print):
     shot("assembly.png", _scene(items), front)
     labels, legend = exploded_callouts(items)
     shot("exploded.png", _scene(items, exploded=True), (0.55, 1.00, 0.40), labels=labels, legend=legend)
-    shot("step1_motors.png", _scene(items, 1), (0.95, 1.00, 0.55))
-    shot("step2_shelves.png", _scene(items, 2), front)
-    shot("step3_electronics.png", _scene(items, 3), (0.35, 1.00, 0.42))
-    shot("step4_battery_top.png", _scene(items, 4), (0.70, 1.00, 0.60))
-    shot("step5_wheels.png", _scene(items, 5), (1.00, 0.55, 0.50))
+    shot("step2_electronics_shelf.png", _shelf(items, "electronics"), (0.55, 1.00, 0.70))    # step 1 is the board
+    shot("step3_battery_shelf.png", _shelf(items, "battery"), (0.55, 1.00, 0.60))
+    shot("step4_top_shelf.png", _shelf(items, "top"), (0.55, 1.00, 0.70))
+    shot("step5_frame.png", _scene(items, 5), front)
+    shot("step6_motors.png", _scene(items, 6), (0.70, 1.00, 0.18))
+    shot("step7_wheels.png", _scene(items, 7), (1.00, 0.55, 0.50))
 
     if parts.strip_labels():
         top = [(i.shape, i.family, (0, 0, 0)) for i in items

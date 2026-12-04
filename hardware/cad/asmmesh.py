@@ -12,24 +12,45 @@ colour of each piece:
     "BBA1"  u32 length of the JSON text  JSON text, padded to 4 bytes  data
 
 The JSON has "unit" (metres per count), "ground" (the floor under the
-finished robot), "pieces" and "meshes".  A piece is what the builder holds
-as one thing: a shelf, a screw, the board with all that is soldered to it.
+finished robot), "bench", "pieces" and "meshes".  "bench" has an entry for
+step 0 (all the parts) and for each step of docs/assembly.md: the shelf
+that step is done on, on the bench, or "" for a step done on the robot.  A
+bench step shows its own shelf only.
+
+A piece is what the builder holds as one thing: a shelf, a screw, the board
+with all that is soldered to it, a cable.
 
     name      "motor_screw_R0"
     label     what the page calls it; pieces with one label are counted together
-    kind      "printed" | "vitamin" | "fastener"
-    step      the step of docs/assembly.md that fits it, 1..5
+    kind      "printed" | "vitamin" | "wire" | "fastener"
+    step      the step that fits it, 1..7
     variant   "" for both ways to build the electronics, "A" for the
               perfboard only, "B" for the circuit board only
+    group     the shelf it is fitted to on the bench: "electronics",
+              "battery" or "top"; left out for what goes on the robot
     explode   where it is in the exploded view, from its place
-    moves     [[stage, x, y, z], ...]: how it comes to its place in its
-              step.  The stages of a step run one after the other; in
-              stage n the piece travels back along that vector.
-    pop       the stage in which it appears, for a piece that cannot be
-              shown on its way (a strap closed around the battery)
+    moves     [[step, stage, x, y, z], ...]: how it comes to its place.
+              The stages of a step run one after the other; in that stage
+              of that step the piece travels back along the vector.  A
+              piece moves in its own step and, with its shelf, in the step
+              that puts the shelves into the frame.
+    pop       the stage of its step in which it appears, for a piece that
+              cannot be shown on its way (a strap closed around the battery)
+    grow      for a wire: the stage of its step in which it is laid, from
+              its first end to its last
+    after     how much of a wire must be laid, 0..1, before the piece's
+              other meshes (its plug) show
+    swing     for a motor, which goes in at an angle: in stage "stage" it
+              slides in along its tilted axis from "far" away, and in the
+              next stage it turns straight about the upright line through
+              "pivot", from "angle" (radians about y) to 0.  Tilted by a,
+              it stands back along its axis, which is "axis" when straight,
+              by corner * tan|a| + slack * |a / angle|: its face clears
+              the side plate.
 
 A mesh names its piece by number and its colour family, then holds vertices,
-normals, triangles and edges as simmesh.py describes.
+normals, triangles and edges as simmesh.py describes.  A mesh with "tube"
+is one wire: its triangles run from the wire's first end to its last.
 
 Coordinates and vectors are the simulator's: x forward, y up, z to the
 robot's right, origin at the middle of the axle, metres.
@@ -46,12 +67,19 @@ import assembly
 import params as P
 import simmesh
 import vitamins as V
+import wires
 
 REPO = Path(__file__).resolve().parents[2]
-SLIDE = 95.0            # shelves, the board and the battery wait this far in front of the frame
-BOARD_LIFT = 7.0        # the board slides in this far above its posts: over the shelf's front wall
-MODULE_LIFT = 12.0      # a driver or the ESP32 board slides in this far above its sockets
+BENCH = ["", "electronics", "electronics", "battery", "top", "", "", ""]    # by step: the shelf it is done on
+FRAME, MOTORS = wires.FRAME, wires.MOTORS                                    # the steps on the robot that others refer to
+# The frame step: each shelf goes in with all that is on it, then the screws, then the wires.
+INTO_FRAME = {"electronics": (0, (0, 95.0, 0)), "battery": (1, (0, 95.0, 0)), "top": (2, (0, 0, 45.0))}
+FRAME_SCREWS = 3
+BOARD_DROP = 35.0       # the board waits this far above its posts
+MODULE_LIFT = 30.0      # a driver or the ESP32 board waits this far above its sockets
 SCREW_OUT = 30.0        # a screw waits this far outside its hole
+MOTOR_TILT = 40.0       # degrees: a motor goes in at this angle, shaft first, and swings straight
+MOTOR_FAR = 70.0        # and starts this far back along its axis
 
 LABELS = {
     "side_plate": "Side plate",
@@ -82,68 +110,83 @@ def _label(part):
     return f"M3 × {screw[1]} screw" if screw else LABELS[part]
 
 
-def _plan(name, explode):
-    """(explode, moves, pop) of a piece, in CAD millimetres."""
+def _plan(item, name):
+    """(explode, moves, pop) of a piece, in CAD millimetres; a move is (step, stage, vector)."""
+    explode, step = item.explode, item.step
     side = re.search(r"_([RL])(-?\d+)?$", name)
     s = {"R": 1, "L": -1}[side[1]] if side else 0
-    if name.startswith("side_plate"):
-        return explode, [(0, (s * 45, 0, 0))], None
-    if name.startswith("motor_screw"):                      # with its plate, then in
-        return explode, [(0, (s * 45, 0, 0)), (1, (s * SCREW_OUT, 0, 0))], None
+    with_shelf = [(FRAME,) + INTO_FRAME[item.group]] if item.group else []
+    if name.startswith("motor_screw"):
+        return explode, [(MOTORS, 4, (s * SCREW_OUT, 0, 0))], None
     if name.startswith("shelf_"):
-        top = name.startswith("shelf_top")
-        way = (0, 0, 45) if top else (0, SLIDE, 0)          # the top shelf from above, the others from the front
-        if "_nut_" in name:                                 # into its pocket first, then with its shelf
-            return explode, [(0, (explode[0], 0, 0)), (1, way)], None
+        if "_nut_" in name:                                 # into its pocket on the bench
+            return explode, [(step, 0, (explode[0], 0, 0))] + with_shelf, None
         if "_screw_" in name:
-            return explode, [(2, (s * SCREW_OUT, 0, 0))], None
-        return explode, [(1, way)], None
+            return explode, [(FRAME, FRAME_SCREWS, (s * SCREW_OUT, 0, 0))], None
+        return explode, with_shelf, None
     if name.startswith("pcb_screw"):                        # above the modules in the exploded view
-        return (0, 0, 82), [(0, (0, SLIDE, 0)), (1, (0, 0, BOARD_LIFT)), (2, (0, 0, P.PCB_SCREW_LENGTH + 1))], None
-    if name.startswith("pcb_nut"):
-        return explode, [(2, (0, 0, -6))], None
-    if name in ("switch", "dc_jack"):                       # into the top shelf from its smooth side, then with it
-        return explode, [(0, (0, 0, 30)), (1, (0, 0, 45))], None
-    if name == "dc_jack_nut":
-        return (0, 0, explode[2] - 44), [(0, (0, 0, -12)), (1, (0, 0, 45))], None
-    if name == "led_strip":
-        return explode, [(0, (0, 0, 12)), (1, (0, 0, 45))], None
-    if name == "battery":                                   # in from the front, over the shelf's wall, and down
-        return explode, [(3, (0, SLIDE + 5, 0)), (4, (0, 0, 12))], None
+        return (0, 0, 82), [(step, 2, (0, 0, P.PCB_SCREW_LENGTH + 14))] + with_shelf, None
+    if name.startswith("pcb_nut"):                          # slid in flat under the shelf, from its nearer edge
+        y = item.shape.BoundingBox().center.y
+        return explode, [(step, 2, (0, 18 if y > 0 else -18, 0))] + with_shelf, None
+    if name == "battery":
+        return explode, [(step, 1, (0, 0, 40))] + with_shelf, None
     if name.startswith("strap"):
-        return explode, [], 5
+        return explode, with_shelf, 2
+    if name in ("switch", "dc_jack"):                       # into the top shelf from its smooth side
+        return explode, [(step, 1, (0, 0, 30))] + with_shelf, None
+    if name == "dc_jack_nut":                               # its ring nut goes on from below the shelf
+        return (0, 0, explode[2] - 44), [(step, 1, (0, 0, -12))] + with_shelf, None
+    if name == "led_strip":
+        return explode, [(step, 2, (0, 0, 12))] + with_shelf, None
     if name.startswith("wheel"):
-        return explode, [(2, (s * 70, 0, 0))], None
+        return explode, [(step, 2, (s * 70, 0, 0))], None
     if name.startswith("tire"):                             # onto its rim first
-        return explode, [(0, (s * 45, 0, 0)), (2, (s * 70, 0, 0))], None
+        return explode, [(step, 0, (s * 45, 0, 0)), (step, 2, (s * 70, 0, 0))], None
     if name.startswith("clamp_nut"):                        # into the slot in the hub's inner end
-        return explode, [(1, (-s * 10, 0, 0)), (2, (s * 70, 0, 0))], None
+        return explode, [(step, 1, (-s * 10, 0, 0)), (step, 2, (s * 70, 0, 0))], None
     if name.startswith("clamp_screw"):                      # started in the nut, tightened once the wheel is on
-        return explode, [(1, (0, 0, 10)), (2, (s * 70, 0, 0)), (3, (0, 0, 3))], None
-    return explode, [], None
+        return explode, [(step, 1, (0, 0, 10)), (step, 2, (s * 70, 0, 0)), (step, 3, (0, 0, 3))], None
+    return explode, with_shelf, None
+
+
+def _swing(name):
+    """How a motor goes in between the shelves' posts and the other motor:
+    the left one first.  See "swing" above."""
+    s = {"R": 1, "L": -1}[name[-1]]
+    return dict(stage=0 if s < 0 else 2, pivot=_sim((s * P.PLATE_INNER_X, 0, 0)), axis=[0, 0, -s],
+                angle=round(-s * np.radians(MOTOR_TILT), 5), far=MOTOR_FAR / 1000,
+                corner=P.MOTOR_FACE / 2000, slack=0.001)
 
 
 def _boards(explode):
-    """The two boards and what plugs into them, as pieces."""
+    """The two boards and what plugs into them, as pieces: the drivers and
+    the circuit board's fuse on the bench, the ESP32 board once the board
+    is screwed to its shelf (it covers a screw)."""
     frame = dict(origin=(0, 0, P.PCB_Z))
     up = (explode[0], explode[1], explode[2] + 10)
-    board_moves = [(0, (0, SLIDE, 0)), (1, (0, 0, BOARD_LIFT))]
-    module_moves = [(1, (0, 0, 30 - MODULE_LIFT)), (3, (0, SLIDE, 0)), (4, (0, 0, MODULE_LIFT))]
+    with_shelf = [(FRAME,) + INTO_FRAME["electronics"]]
+    onto_posts = [(2, 1, (0, 0, BOARD_DROP))] + with_shelf
+    plug_in = {"driver": [(1, 0, (0, 0, MODULE_LIFT))] + onto_posts, "esp32": [(2, 3, (0, 0, MODULE_LIFT))] + with_shelf}
     boards, plugged = [], []
     for variant, fab in (("A", False), ("B", True)):
         groups = {}
         for group, shape, family in V.board_groups(fab):
             groups.setdefault(group, []).append((assembly.place(shape, **frame), family))
-        boards.append(dict(name=f"board_{variant}", label=BOARD_LABELS[variant], kind="vitamin", step=3,
-                           variant=variant, explode=explode, moves=board_moves, pop=None, shapes=groups.pop("board")))
-        if fab:                                             # pushed in last, when the wires are in the terminals
-            plugged.append(dict(name="fuse", label=BOARD_LABELS["fuse"], kind="vitamin", step=4, variant="B",
-                                explode=(explode[0], explode[1], explode[2] + 12), moves=[(5, (0, 0, 10))], pop=None,
+        boards.append(dict(name=f"board_{variant}", label=BOARD_LABELS[variant], kind="vitamin", step=1,
+                           variant=variant, group="electronics", explode=explode, moves=onto_posts, pop=None,
+                           shapes=groups.pop("board")))
+        if fab:                                             # pushed in when the wires are in the terminals
+            plugged.append(dict(name="fuse", label=BOARD_LABELS["fuse"], kind="vitamin", step=1, variant="B",
+                                group="electronics", explode=(explode[0], explode[1], explode[2] + 12),
+                                moves=[(1, 0, (0, 0, MODULE_LIFT))] + onto_posts, pop=None,
                                 shapes=groups.pop("fuse")))
             continue                                        # the modules are the same on both, and in the same places
         for group, shapes in groups.items():
-            plugged.append(dict(name=group, label=BOARD_LABELS[group.partition("_")[0]], kind="vitamin", step=3,
-                                variant="", explode=up, moves=module_moves, pop=None, shapes=shapes))
+            kind = group.partition("_")[0]
+            plugged.append(dict(name=group, label=BOARD_LABELS[kind], kind="vitamin", step=plug_in[kind][0][0],
+                                variant="", group="electronics", explode=up, moves=plug_in[kind], pop=None,
+                                shapes=shapes))
     return boards + plugged
 
 
@@ -156,15 +199,18 @@ def pieces(items):
             if "." not in item.name:
                 out += _boards(item.explode)
             continue
-        if item.name == "dc_jack.2":                        # its ring nut goes on from below the shelf
+        if item.name == "dc_jack.2":
             name = "dc_jack_nut"
         if name not in by_name:
-            explode, moves, pop = _plan(name, item.explode)
+            explode, moves, pop = _plan(item, name)
             label = "DC socket's nut" if name == "dc_jack_nut" else _label(item.part)
             by_name[name] = dict(name=name, label=label, kind=item.kind, step=item.step, variant="",
-                                 explode=explode, moves=moves, pop=pop, shapes=[])
+                                 group=item.group, explode=explode, moves=moves, pop=pop, shapes=[])
+            if name.startswith("motor_") and "screw" not in name:
+                by_name[name]["swing"] = _swing(name)
             out.append(by_name[name])
         by_name[name]["shapes"].append((item.shape, item.family))
+    out += wires.pieces()
     return sorted(out, key=lambda piece: piece["step"])      # stable: the order of assembly.py within a step
 
 
@@ -177,12 +223,31 @@ def _sim(vector):
 def write(items, path):
     """items: assembly.build().  Returns a one-line summary."""
     listed, meshes, data = [], [], b""
+
+    def add(n, family, mesh, **flags):
+        nonlocal data
+        vertices, normals, triangles, edges = mesh
+        if np.abs(vertices).max() > 32767:
+            raise ValueError(f"{listed[n]['name']}/{family} does not fit the file's 16-bit coordinates")
+        wide = len(vertices) > 65536
+        meshes.append({"piece": n, "family": family, "at": len(data), "vertices": len(vertices),
+                       "triangles": len(triangles), "edges": len(edges), "wide": wide, **flags})
+        index = "<u4" if wide else "<u2"
+        data += (simmesh._block(vertices, "<i2") + simmesh._block(normals, "i1")
+                 + simmesh._block(triangles, index) + simmesh._block(edges, index))
+
     for n, piece in enumerate(pieces(items)):
         entry = {key: piece[key] for key in ("name", "label", "kind", "step", "variant")}
+        if piece.get("group"):
+            entry["group"] = piece["group"]
         entry["explode"] = _sim(piece["explode"])
-        entry["moves"] = [[stage] + _sim(vector) for stage, vector in piece["moves"]]
+        entry["moves"] = [[step, stage] + _sim(vector) for step, stage, vector in piece["moves"]]
         if piece["pop"] is not None:
             entry["pop"] = piece["pop"]
+        if "grow" in piece:
+            entry["grow"], entry["after"] = piece["grow"], piece["after"]
+        if "swing" in piece:
+            entry["swing"] = piece["swing"]
         listed.append(entry)
         families = {}
         for shape, family in piece["shapes"]:
@@ -191,17 +256,12 @@ def write(items, path):
             base = np.cumsum([0] + [len(shape[0]) for shape in shapes])
             vertices, normals = (np.concatenate([shape[i] for shape in shapes]) for i in (0, 1))
             triangles, edges = (np.concatenate([shape[i] + base[k] for k, shape in enumerate(shapes)]) for i in (2, 3))
-            if np.abs(vertices).max() > 32767:
-                raise ValueError(f"{piece['name']}/{family} does not fit the file's 16-bit coordinates")
-            wide = len(vertices) > 65536
-            meshes.append({"piece": n, "family": family, "at": len(data), "vertices": len(vertices),
-                           "triangles": len(triangles), "edges": len(edges), "wide": wide})
-            index = "<u4" if wide else "<u2"
-            data += (simmesh._block(vertices, "<i2") + simmesh._block(normals, "i1")
-                     + simmesh._block(triangles, index) + simmesh._block(edges, index))
+            add(n, family, (vertices, normals, triangles, edges))
+        for points, radius, family in piece.get("tubes", []):
+            add(n, family, wires.tube(points, radius), tube=True)
 
-    head = json.dumps({"unit": simmesh.UNIT, "ground": P.GROUND_Z / 1000, "pieces": listed, "meshes": meshes},
-                      separators=(",", ":")).encode()
+    head = json.dumps({"unit": simmesh.UNIT, "ground": P.GROUND_Z / 1000, "bench": BENCH, "pieces": listed,
+                       "meshes": meshes}, separators=(",", ":")).encode()
     head += b" " * (-len(head) % 4)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(b"BBA1" + struct.pack("<I", len(head)) + head + data)

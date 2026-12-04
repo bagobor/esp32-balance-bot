@@ -19,8 +19,8 @@ The repository holds everything:
 |---|---|
 | [Parts list](hardware/BOM.md) | what to buy and what to print, with a list of electronics for each of the two ways to build the board |
 | [3D models](hardware/stl) | six printable parts, no supports, fit a 180 mm bed; [STEP](hardware/step) and the [CadQuery source](hardware/cad) included |
-| [Assembly guide](docs/assembly.md) | five illustrated steps, for either board |
-| [Assembly in 3D](https://bagobor.github.io/esp32-balance-bot/assembly3d/) | the same five steps in the browser: every part goes on in turn, on a model you can turn |
+| [Assembly guide](docs/assembly.md) | seven illustrated steps, for either board |
+| [Assembly in 3D](https://bagobor.github.io/esp32-balance-bot/assembly3d/) | the same seven steps in the browser: every part and wire goes on in turn, on a model you can turn |
 | [Wiring](docs/wiring.md) | power and signal diagrams, driver settings, and method A: the perfboard hole by hole |
 | [Circuit board](hardware/pcb/README.md) | method B: the same board to order instead of a perfboard: a [KiCad 10 project](hardware/kicad), Gerbers, and the files to have the small parts soldered on |
 | [Firmware](docs/firmware.md) | flashing, first start, safety behaviour |

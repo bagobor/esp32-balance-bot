@@ -45,7 +45,7 @@ GUIDES = [
      "power and signal diagrams, driver settings, and method A: the perfboard hole by hole"),
     ("hardware/pcb/README.md", "hardware/pcb/index.html", "Circuit board",
      "method B: the board as files to order, instead of wiring a perfboard"),
-    ("docs/assembly.md", "docs/assembly.html", "Assembly", "five illustrated steps, for either board"),
+    ("docs/assembly.md", "docs/assembly.html", "Assembly", "seven illustrated steps, for either board"),
     ("docs/firmware.md", "docs/firmware.html", "Firmware",
      "flashing, first start, what the lights say, safety behaviour"),
     ("docs/tuning.md", "docs/tuning.html", "Tuning", "how the controller works and which number to change when"),

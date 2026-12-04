@@ -204,8 +204,11 @@ export class Renderer {
   // Queue a solid for this frame. `shape` is 'box', 'cylinder' or one added with shape().
   // `lit: false` draws it in its plain colour whichever way it faces: a lamp.
   // `ink` is the colour of its edge lines, where the palette's is not wanted.
-  solid(shape, model, color, { edges = true, shadow = true, lit = true, ink = null } = {}) {
-    this.items.push({ mesh: this.meshes[shape], model, color, edges, shadow, lit, ink });
+  // `part` draws only the first part of the shape's triangles, 0..1: a wire as far as it has been laid.
+  solid(shape, model, color, { edges = true, shadow = true, lit = true, ink = null, part = 1 } = {}) {
+    const mesh = this.meshes[shape];
+    const count = part >= 1 ? mesh.triCount : 3 * Math.floor((mesh.triCount / 3) * Math.max(0, part));
+    this.items.push({ mesh, model, color, edges, shadow, lit, ink, count });
   }
 
   // Queue a line strip lying on the floor: points = [x, z, x, z, ...].
@@ -304,7 +307,7 @@ export class Renderer {
       if (!item.shadow) continue;
       withNormals(item.mesh.tris);
       gl.uniformMatrix4fv(u.uModel, false, mat.multiply(flatten, item.model));
-      gl.drawArrays(gl.TRIANGLES, 0, item.mesh.triCount);
+      gl.drawArrays(gl.TRIANGLES, 0, item.count);
     }
     gl.disable(gl.STENCIL_TEST);
     gl.disable(gl.BLEND);
@@ -319,7 +322,7 @@ export class Renderer {
       withNormals(item.mesh.tris);
       gl.uniformMatrix4fv(u.uModel, false, item.model);
       paint(item.color, item.lit);
-      gl.drawArrays(gl.TRIANGLES, 0, item.mesh.triCount);
+      gl.drawArrays(gl.TRIANGLES, 0, item.count);
     }
     gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.disable(gl.CULL_FACE);
