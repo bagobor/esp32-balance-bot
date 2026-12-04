@@ -15,20 +15,23 @@ const FAMILY = {
   printed: '#f3f5f7', tire: '#22304d', motor: '#33415c', steel: '#b4bec9', pcb: '#1f8a7d', socket: '#22304d',
   module: '#33415c', driver: '#d62828', battery: '#5a6878', strap: '#d62828', black: '#22304d', blue: '#2a5fb0',
   strip: '#e9ebe6', led: '#cfd4d6', terminal: '#3f9b63', fuse: '#d9a25f',
+  wire_red: '#d62828', wire_black: '#1b2536', wire_green: '#2f9e5b', wire_blue: '#2a5fb0', xt60: '#f2c230',
 };
 const RIM = rgb('#ffb703'), SHEET = rgb('#f6f8f9'), SIGNAL = rgb('#ffb703'), FAINT = rgb('#93a0ae');
 const FOV = 0.6;              // the renderer's vertical field of view, radians
 const STAGE_TIME = 1.15;      // seconds for one stage of a step
 const EXPLODE_TIME = 1.8;     // seconds to pull the whole robot apart
-const LAST = 5;
 
 // Where the camera looks from in each step: [target x, y, z], azimuth, elevation, distance.
+// Steps 1 to 4 are done on the bench: only the shelf in hand is shown, lying on the floor.
 const VIEWS = [
   { target: [0.0, 0.145, 0], azimuth: 0.78, elevation: 0.30, distance: 1.0 },
-  { target: [0.0, 0.055, 0], azimuth: 1.05, elevation: 0.28, distance: 0.58 },
-  { target: [0.035, 0.085, 0], azimuth: 0.62, elevation: 0.42, distance: 0.62 },
-  { target: [0.04, 0.075, 0], azimuth: 0.50, elevation: 0.58, distance: 0.47 },
-  { target: [0.03, 0.115, 0], azimuth: 0.66, elevation: 0.40, distance: 0.70 },
+  { target: [0.0, 0.012, 0], azimuth: 0.70, elevation: 0.62, distance: 0.25 },
+  { target: [0.0, 0.022, 0], azimuth: 0.70, elevation: 0.55, distance: 0.38 },
+  { target: [0.0, 0.022, 0], azimuth: 0.70, elevation: 0.48, distance: 0.38 },
+  { target: [0.0, 0.016, 0], azimuth: 0.70, elevation: 0.52, distance: 0.38 },
+  { target: [0.03, 0.09, -0.01], azimuth: -0.36, elevation: 0.22, distance: 0.70 },     // from the left: the wires
+  { target: [0.035, 0.045, 0], azimuth: 0.48, elevation: 0.20, distance: 0.62 },
   { target: [0.0, 0.07, 0], azimuth: 1.12, elevation: 0.22, distance: 0.80 },
 ];
 
@@ -46,6 +49,9 @@ async function loadParts(renderer) {
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 8, start - 8)));
   const pieces = head.pieces.map((p) => ({
     ...p, meshes: [], min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity], at: [0, 0, 0], shown: false,
+    turn: 0,            // radians about the upright line through swing.pivot: a motor on its way in
+    laid: 1,            // how much of a wire is drawn, 0..1
+    busy: new Set([p.step, ...p.moves.map((move) => move[0])]),     // the steps in which it is handled
   }));
   head.meshes.forEach((mesh, n) => {
     let at = start + mesh.at;
@@ -75,9 +81,9 @@ async function loadParts(renderer) {
     renderer.shape(shape, { tris, lines });
     // The wheels are printed in their own colour, as in the simulator.
     const rim = piece.name.startsWith('wheel') && mesh.family === 'printed';
-    piece.meshes.push({ shape, tris, color: rim ? RIM : rgb(FAMILY[mesh.family] || FAMILY.printed) });
+    piece.meshes.push({ shape, tris, tube: !!mesh.tube, color: rim ? RIM : rgb(FAMILY[mesh.family] || FAMILY.printed) });
   });
-  return { ground: head.ground, pieces };
+  return { ground: head.ground, bench: head.bench, pieces };
 }
 
 // ---------------------------------------------------------------------- main
@@ -93,7 +99,8 @@ async function main() {
     return;
   }
   const model = await loadParts(renderer);
-  const pieces = model.pieces;
+  const pieces = model.pieces, bench = model.bench;
+  const LAST = bench.length - 1;
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // How many stages each step has, and how high the robot stands on the floor in it.
@@ -101,16 +108,20 @@ async function main() {
   for (let s = 1; s <= LAST; s++) {
     let n = 0;
     for (const p of pieces) {
+      for (const move of p.moves) if (move[0] === s) n = Math.max(n, move[1] + 1);
       if (p.step !== s) continue;
-      for (const move of p.moves) n = Math.max(n, move[0] + 1);
       if (p.pop !== undefined) n = Math.max(n, p.pop + 1);
+      if (p.grow !== undefined) n = Math.max(n, p.grow + 1);
+      if (p.swing) n = Math.max(n, p.swing.stage + 2);
     }
     stages.push(Math.max(1, n));
   }
   const fits = (p) => p.variant === '' || p.variant === state.board;
+  // What a step shows: on the bench the shelf in hand, on the robot all that is on it so far.
+  const inStep = (p, step) => fits(p) && (step === 0 || (p.step <= step && (!bench[step] || p.group === bench[step])));
   const liftFor = (step) => {
     let low = Infinity;
-    for (const p of pieces) if ((step === 0 || p.step <= step) && p.variant !== 'B') low = Math.min(low, p.min[1]);
+    for (const p of pieces) if (inStep(p, step)) low = Math.min(low, p.min[1]);
     return -low;
   };
 
@@ -134,19 +145,36 @@ async function main() {
   function place() {
     const step = state.step, n = stages[step], x = state.t * n;
     for (const p of pieces) {
-      p.shown = fits(p) && (step === 0 || p.step <= step);
+      p.shown = inStep(p, step);
       p.at[0] = p.at[1] = p.at[2] = 0;
+      p.turn = 0; p.laid = 1;
       if (!p.shown) continue;
       if (step === 0) {
         const k = ease(state.t);
         for (let i = 0; i < 3; i++) p.at[i] = p.explode[i] * k;
-      } else if (p.step === step) {
-        if (p.pop !== undefined && x <= p.pop) { p.shown = false; continue; }
-        for (const [stage, dx, dy, dz] of p.moves) {
+        if (p.grow !== undefined) p.laid = 1 - ease(3 * state.t);       // the wires come off first
+      } else {
+        const own = p.step === step;
+        if (own && p.pop !== undefined && x <= p.pop) { p.shown = false; continue; }
+        if (own && p.grow !== undefined) p.laid = Math.max(0, Math.min(1, x - p.grow));
+        for (const [at, stage, dx, dy, dz] of p.moves) {
+          if (at !== step) continue;
           const left = 1 - ease(x - stage);
           p.at[0] += dx * left; p.at[1] += dy * left; p.at[2] += dz * left;
         }
+        if (own && p.swing) {                   // a motor: in at an angle, shaft first, then swung straight
+          const w = p.swing;
+          if (w.stage > 0 && x <= w.stage) { p.shown = false; continue; }      // it would wait in the other one's way
+          const back = (a) => w.corner * Math.tan(Math.abs(a)) + w.slack * Math.abs(a / w.angle);
+          p.turn = w.angle * (1 - ease(x - w.stage - 1));
+          const away = back(p.turn) + (w.far - back(w.angle)) * (1 - ease(x - w.stage));
+          const c = Math.cos(p.turn), s = Math.sin(p.turn);
+          p.at[0] += (c * w.axis[0] + s * w.axis[2]) * away;
+          p.at[1] += w.axis[1] * away;
+          p.at[2] += (c * w.axis[2] - s * w.axis[0]) * away;
+        }
       }
+      if (p.laid <= 0) { p.shown = false; continue; }
       p.at[1] += lift;
     }
   }
@@ -164,15 +192,20 @@ async function main() {
     const marked = lit();
     pieces.forEach((p, i) => {
       if (!p.shown) return;
-      const model = mat.translate(p.at[0], p.at[1], p.at[2]);
-      const old = state.fade && state.step > 0 && p.step < state.step;
+      let model = mat.translate(p.at[0], p.at[1], p.at[2]);
+      if (p.turn) {
+        const [x, y, z] = p.swing.pivot;
+        model = mat.chain(model, mat.translate(x, y, z), mat.rotateY(p.turn), mat.translate(-x, -y, -z));
+      }
+      const old = state.fade && state.step > 0 && !p.busy.has(state.step);
       for (const mesh of p.meshes) {
+        if (!mesh.tube && p.laid < (p.after || 0)) continue;       // a plug goes on when its wires are there
         let color = mesh.color, ink = null;
         if (marked) {
           if (marked(p, i)) color = mix(color, SIGNAL, 0.22);
           else { color = mix(color, SHEET, 0.72); ink = FAINT; }
         } else if (old) { color = mix(color, SHEET, 0.55); ink = FAINT; }
-        renderer.solid(mesh.shape, model, color, { ink });
+        renderer.solid(mesh.shape, model, color, { ink, part: mesh.tube ? p.laid : 1 });
       }
     });
     renderer.render(camera);
@@ -260,7 +293,7 @@ async function main() {
     }
     const list = $('parts');
     list.textContent = '';
-    const order = { printed: 0, vitamin: 1, fastener: 2 };       // what you print, what you buy, then the screws
+    const order = { printed: 0, vitamin: 1, wire: 2, fastener: 3 };      // what you print, what you buy, then the screws
     for (const [label, row] of [...rows].sort((p, q) => order[p[1].kind] - order[q[1].kind])) {
       const li = document.createElement('li'), name = document.createElement('span'), count = document.createElement('b');
       name.textContent = label;
@@ -396,20 +429,29 @@ async function main() {
     const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
     const f = unit([t[0] - eye[0], t[1] - eye[1], t[2] - eye[2]]), r = unit(cross(f, [0, 1, 0])), u = cross(r, f);
     const th = Math.tan(FOV / 2), ax = nx * th * (rect.width / rect.height), ay = ny * th;
-    const d = unit([f[0] + r[0] * ax + u[0] * ay, f[1] + r[1] * ax + u[1] * ay, f[2] + r[2] * ax + u[2] * ay]);
+    const ray = unit([f[0] + r[0] * ax + u[0] * ay, f[1] + r[1] * ax + u[1] * ay, f[2] + r[2] * ax + u[2] * ay]);
     place();
     let best = Infinity, found = -1;
     pieces.forEach((p, n) => {
       if (!p.shown) return;
-      const o = [eye[0] - p.at[0], eye[1] - p.at[1], eye[2] - p.at[2]];      // the ray in the piece's own frame
+      let o = [eye[0] - p.at[0], eye[1] - p.at[1], eye[2] - p.at[2]], d = ray;       // the ray in the piece's own frame
+      if (p.turn) {
+        const c = Math.cos(p.turn), s = Math.sin(p.turn), [x, y, z] = p.swing.pivot;
+        const back = (v) => [c * v[0] - s * v[2], v[1], s * v[0] + c * v[2]];
+        o = back([o[0] - x, o[1] - y, o[2] - z]);
+        o = [o[0] + x, o[1] + y, o[2] + z];
+        d = back(ray);
+      }
       let near = 0, far = best;
       for (let i = 0; i < 3; i++) {                                           // its box first
         const a = (p.min[i] - o[i]) / d[i], b = (p.max[i] - o[i]) / d[i];
         near = Math.max(near, Math.min(a, b)); far = Math.min(far, Math.max(a, b));
       }
       if (near > far) return;
-      for (const { tris } of p.meshes) {
-        for (let i = 0; i < tris.length; i += 18) {
+      for (const { tris, tube } of p.meshes) {
+        if (!tube && p.laid < (p.after || 0)) continue;
+        const end = tube ? 18 * Math.floor((tris.length / 18) * p.laid) : tris.length;
+        for (let i = 0; i < end; i += 18) {
           const e1x = tris[i + 6] - tris[i], e1y = tris[i + 7] - tris[i + 1], e1z = tris[i + 8] - tris[i + 2];
           const e2x = tris[i + 12] - tris[i], e2y = tris[i + 13] - tris[i + 1], e2z = tris[i + 14] - tris[i + 2];
           const px = d[1] * e2z - d[2] * e2y, py = d[2] * e2x - d[0] * e2z, pz = d[0] * e2y - d[1] * e2x;

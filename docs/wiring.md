@@ -398,9 +398,11 @@ switch, where the drivers and the converter are fed from. Battery − is
    first climbs as the capacitors charge). Then put one probe on a battery +
    pad and touch every pin of both driver sockets and both ends of D1: only
    the two VMOT pins may connect.
-2. **Voltages.** Connect the battery and switch on. Measure battery voltage
-   at both VMOT pins, 4.6–5.0 V between the 5V and GND socket pins of the
-   ESP32, and 2.0–2.3 V (never more than 3.3 V) at the GPIO 1 socket pin.
+2. **Voltages.** Connect the battery and switch on. On the bench, before
+   the switch is wired, twist its two wires together instead. Measure
+   battery voltage at both VMOT pins, 4.6–5.0 V between the 5V and GND
+   socket pins of the ESP32, and 2.0–2.3 V (never more than 3.3 V) at the
+   GPIO 1 socket pin.
 3. **ESP32 alone.** Switch off, plug in the ESP32 board only and power it
    from USB. The serial console should print `Balance bot starting` and
    find the IMU; the board's own LED shows dim white, then violet.

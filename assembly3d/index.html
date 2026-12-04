@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#e6eaee">
 <title>Balance bot: assembly in 3D</title>
-<meta name="description" content="Put the ESP32 balance bot together step by step in 3D: turn the model, watch every part go on, and see which screws each step takes.">
+<meta name="description" content="Put the ESP32 balance bot together step by step in 3D: turn the model, watch every part and wire go on, and see which screws each step takes.">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <style>
   :root {
@@ -82,14 +82,14 @@
   .segmented button:last-child { border-radius: 0 4px 4px 0; }
   .segmented button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
 
-  #steps { list-style: none; padding: 0; margin-top: 4px; display: grid; grid-template-columns: repeat(6, 1fr); }
+  #steps { list-style: none; padding: 0; margin-top: 4px; display: grid; grid-template-columns: repeat(8, 1fr); }
   #steps button {
     width: 100%; border: 1.5px solid var(--ink); background: transparent; padding: 6px 2px 5px; margin-left: -1.5px;
     font: 600 18px/1.1 var(--display);
   }
   #steps li:first-child button { margin-left: 0; border-radius: 4px 0 0 4px; }
   #steps li:last-child button { border-radius: 0 4px 4px 0; }
-  #steps button small { display: block; font: 500 11px/1.2 var(--text); color: var(--slate); }
+  #steps button small { display: block; font: 500 10.5px/1.2 var(--text); color: var(--slate); }
   #steps button[aria-current="step"] { background: var(--ink); color: var(--sheet); }
   #steps button[aria-current="step"] small { color: var(--line); }
 
@@ -162,7 +162,7 @@
   <aside id="panel">
     <a class="home" href="../">ESP32 balance bot</a>
     <h1>Assembly in 3D</h1>
-    <p class="lede">The five steps of the <a href="../docs/assembly.html">assembly guide</a> on the real parts. Play a step, drag the slider to take it apart again, and turn the model to look from any side.</p>
+    <p class="lede">The seven steps of the <a href="../docs/assembly.html">assembly guide</a> on the real parts, wires included. Play a step, drag the slider to take it apart again, and turn the model to look from any side.</p>
 
     <span class="field-label" id="board-label">Electronics</span>
     <div class="segmented" id="board" role="group" aria-labelledby="board-label">
@@ -173,75 +173,93 @@
     <span class="field-label" id="steps-label">Step</span>
     <ol id="steps" aria-labelledby="steps-label">
       <li><button type="button" data-step="0">All<small>parts</small></button></li>
-      <li><button type="button" data-step="1">1<small>motors</small></button></li>
-      <li><button type="button" data-step="2">2<small>shelves</small></button></li>
-      <li><button type="button" data-step="3">3<small>board</small></button></li>
-      <li><button type="button" data-step="4">4<small>battery</small></button></li>
-      <li><button type="button" data-step="5">5<small>wheels</small></button></li>
+      <li><button type="button" data-step="1">1<small>board</small></button></li>
+      <li><button type="button" data-step="2">2<small>shelf</small></button></li>
+      <li><button type="button" data-step="3">3<small>battery</small></button></li>
+      <li><button type="button" data-step="4">4<small>top</small></button></li>
+      <li><button type="button" data-step="5">5<small>frame</small></button></li>
+      <li><button type="button" data-step="6">6<small>motors</small></button></li>
+      <li><button type="button" data-step="7">7<small>wheels</small></button></li>
     </ol>
 
     <section class="step" data-step="0" data-title="All the parts">
       <h2>All the parts</h2>
       <p>Two identical side plates joined by three shelves. The motors bolt to the plates at the bottom, the electronics sit above them, the battery above that, and the switch on top. Every screw is an M3.</p>
-      <p>Drag the slider to pull the robot apart and put it together, or start with step 1. What to buy and what to print is in the <a href="../hardware/BOM.html">parts list</a>.</p>
+      <p>The board comes first, then each shelf gets its parts on the bench, then the shelves go between the plates, and the motors and wheels go on last. Drag the slider to pull the robot apart and put it together, or start with step 1. What to buy and what to print is in the <a href="../hardware/BOM.html">parts list</a>.</p>
     </section>
 
-    <section class="step" data-step="1" data-title="Motors" hidden>
-      <h2>1. Motors</h2>
-      <p>Each side plate has a flat side and a ribbed side. The flat side faces in, towards the motor.</p>
+    <section class="step" data-step="1" data-title="Board" hidden>
+      <h2>1. The board</h2>
+      <p data-variant="A">Solder the perfboard on the bench: <a href="../docs/wiring.html#method-a-the-perfboard">every part and wire, hole by hole</a>. Then the leads that leave it: the battery connector's − lead to the battery − pads, its + lead to the inline fuse holder, and a wire for the switch to the battery + pads.</p>
+      <p data-variant="B">Solder the sockets, the terminal block and the fuse holder into the <a href="../hardware/pcb/">circuit board</a>, and set the DIP switch under each driver: the drivers will cover the switches. Screw the battery connector's leads into the terminals <b>B+</b> and <b>B-</b>, and a wire for the switch into each <b>SW</b> terminal.</p>
+      <p>Do the <a href="../docs/wiring.html#check-before-first-power">checks before first power</a> now, while every pin is in reach.</p>
       <ol class="subs">
-        <li>Set a motor against the <b>flat side</b> of each side plate, its cable pointing <b>up</b>. The round boss on the motor centres itself in the large hole.</li>
-        <li>Four <b>M3 × 8</b> screws per motor, from the ribbed side. Stop when they are snug: the motor's threads are only 4.5 mm deep and the plate is plastic.</li>
+        <li>Plug the two <b>drivers</b> into their sockets along the board's front edge<span data-variant="B">, and push the <b>5 A fuse</b> into its holder</span>. The ESP32 board waits: it would cover one of the board's screws.</li>
       </ol>
-      <p class="more"><a href="../docs/assembly.html#1-motors">This step in the guide</a></p>
+      <p class="more"><a href="../docs/assembly.html#1-the-board">This step in the guide</a></p>
     </section>
 
-    <section class="step" data-step="2" data-title="Shelves" hidden>
-      <h2>2. Electronics shelf and battery shelf</h2>
-      <p>Both lower shelves go in with their flanges pointing up, like trays. Thread the two velcro straps through the battery shelf's slots before it goes in.</p>
+    <section class="step" data-step="2" data-title="Electronics shelf" hidden>
+      <h2>2. Electronics shelf</h2>
+      <p>The shelf with the four slotted posts. It lies on the bench like a tray, flanges up.</p>
       <ol class="subs">
-        <li>Push an <b>M3 nut</b> into each hex pocket on the inner side of the shelves' flanges. On the electronics shelf, slide it in flat under the end of the post.</li>
-        <li>The <b>electronics shelf</b>, with the four posts, goes on the lowest row of holes; lead the motor cables up through its notches. The <b>battery shelf</b> goes on the middle row, its window at the robot's left.</li>
-        <li>Four <b>M3 × 10</b> screws per shelf, from the outside of the plates into the nuts. Leave them slightly loose, stand the frame on a flat table, then tighten.</li>
-      </ol>
-      <p class="more"><a href="../docs/assembly.html#2-electronics-shelf-and-battery-shelf">This step in the guide</a></p>
-    </section>
-
-    <section class="step" data-step="3" data-title="Electronics" hidden>
-      <h2>3. Electronics</h2>
-      <p data-variant="A">Solder the perfboard first, on the bench: <a href="../docs/wiring.html#method-a-the-perfboard">every part and wire, hole by hole</a>. Leave the drivers and the ESP32 board out of their sockets.</p>
-      <p data-variant="B">Solder the sockets, the terminal block and the fuse holder into the <a href="../hardware/pcb/">circuit board</a> first, and set the DIP switch under each driver: the drivers cover the switches. Leave the drivers and the ESP32 board out of their sockets.</p>
-      <p>Do the <a href="../docs/wiring.html#check-before-first-power">checks before first power</a> before the board goes into the frame.</p>
-      <ol class="subs">
-        <li data-stages="2">Slide the board in over the electronics shelf, the drivers' side to the <b>front</b>, and set it on the four posts. <span data-variant="B">The circuit board is a little larger than the perfboard and stands on the same posts.</span></li>
+        <li>Slide an <b>M3 nut</b> flat under the end of each post into the hex pocket of the flange, and press it home.</li>
+        <li>Set the board on the four posts. The side with the drivers is the robot's <b>front</b>. <span data-variant="B">The circuit board is a little larger than the perfboard and stands on the same posts.</span></li>
         <li>An <b>M3 × 16</b> screw through each corner, down through the slot in its post, and a nut below the shelf. The slots let the board shift a few millimetres to match its holes.</li>
-        <li data-stages="2">Plug in the two drivers and the ESP32 board, its USB sockets to the robot's <b>left</b>. Then the motors' plugs: left motor to the left driver.</li>
+        <li>Plug in the <b>ESP32 board</b>, its USB sockets to the robot's <b>left</b>.</li>
       </ol>
-      <p class="more"><a href="../docs/assembly.html#3-electronics">This step in the guide</a></p>
+      <p class="more"><a href="../docs/assembly.html#2-electronics-shelf">This step in the guide</a></p>
     </section>
 
-    <section class="step" data-step="4" data-title="Battery and top shelf" hidden>
-      <h2>4. Battery and top shelf</h2>
-      <p>The top shelf goes in with its flanges pointing down, so its surface is flush with the top of the plates.</p>
+    <section class="step" data-step="3" data-title="Battery shelf" hidden>
+      <h2>3. Battery shelf</h2>
+      <p>The shelf with four long strap slots, and a window and a small slot at one end. Flanges up.</p>
       <ol class="subs">
-        <li>Push an M3 nut into each pocket of the top shelf. Snap the <b>rocker switch</b> into its cut-out from the smooth side, fit the DC socket with its nut, and press the <b>LED strip</b> into its channel, LEDs up, its wires through the slot.</li>
-        <li>
-          <span data-variant="A">Wire the power path: battery + to the inline fuse holder, the fuse holder to the switch, the switch to the board's battery + pads, battery − to the − pads.</span>
-          <span data-variant="B">Wire the power path: screw the battery lead into the terminals <b>B+</b> and <b>B-</b>, and the switch's two wires into the two <b>SW</b> terminals.</span>
-          Then fit the top shelf, the strip's slot above the small slot of the battery shelf, and plug the strip's wires onto the board.
-        </li>
-        <li>Four <b>M3 × 10</b> screws into the top shelf's nuts.</li>
-        <li data-stages="2">Lay the battery on the battery shelf, centred.</li>
-        <li>
-          <span data-variant="A">Close the two straps over the battery. Do not connect it yet.</span>
-          <span data-variant="B">Close the two straps over the battery, and push the <b>5 A fuse</b> into its holder last. Do not connect the battery yet.</span>
-        </li>
+        <li>Push an <b>M3 nut</b> into each of the four hex pockets.</li>
+        <li>Thread the two velcro straps through the slots and lay the <b>battery</b> on the shelf, centred, its lead towards the window.</li>
+        <li>Close the straps over the battery. Do not connect it to anything yet.</li>
       </ol>
-      <p class="more"><a href="../docs/assembly.html#4-battery-and-top-shelf">This step in the guide</a></p>
+      <p class="more"><a href="../docs/assembly.html#3-battery-shelf">This step in the guide</a></p>
     </section>
 
-    <section class="step" data-step="5" data-title="Wheels" hidden>
-      <h2>5. Wheels</h2>
+    <section class="step" data-step="4" data-title="Top shelf" hidden>
+      <h2>4. Top shelf</h2>
+      <p>Shown the way it sits in the robot: smooth side up, flanges down.</p>
+      <ol class="subs">
+        <li>Push an <b>M3 nut</b> into each of the four hex pockets.</li>
+        <li>Snap the <b>rocker switch</b> into its cut-out from the smooth side, and fit the DC socket, if you use one, with its nut from below.</li>
+        <li>Press the <b>LED strip</b> into its channel, LEDs up, the end with its three wires at the slot, and feed the wires down through the slot.</li>
+      </ol>
+      <p class="more"><a href="../docs/assembly.html#4-top-shelf">This step in the guide</a></p>
+    </section>
+
+    <section class="step" data-step="5" data-title="Frame" hidden>
+      <h2>5. Frame</h2>
+      <p>Each side plate has a flat side and a ribbed side. The flat side faces in, towards the shelves. Leave the screws slightly loose until all three shelves are in, stand the frame on a flat table, then tighten.</p>
+      <ol class="subs">
+        <li>The <b>electronics shelf</b> goes on the lowest row of holes, the drivers at the front.</li>
+        <li>The <b>battery shelf</b> goes on the middle row, its window at the robot's left. Pass the two switch wires up through the window as it goes in.</li>
+        <li>The <b>top shelf</b> goes on the top row, flanges down. Before it goes down, solder the two switch wires to the switch's lugs and pass the strip's wires down through the battery shelf's small slot.</li>
+        <li>Four <b>M3 × 10</b> screws per shelf, from the outside of the plates into the nuts.</li>
+        <li>Check the wires: the battery connector hangs under the window, where the battery's lead will come down to it; the switch's wires run up past the end of the battery; the strip's plug goes onto the board's LED header, <b>5V, DIN, GND</b>, with GND nearest the front.</li>
+      </ol>
+      <p class="more"><a href="../docs/assembly.html#5-frame">This step in the guide</a></p>
+    </section>
+
+    <section class="step" data-step="6" data-title="Motors" hidden>
+      <h2>6. Motors</h2>
+      <p>The motors go in from the front, under the electronics shelf. A motor with its shaft is 64 mm long and the second one finds only 60 mm between its plate and the back of the first, so each goes in at an angle, shaft first.</p>
+      <ol class="subs">
+        <li data-stages="2">Hold the <b>left motor</b> at an angle, its cable pointing <b>up</b>, put its shaft through the plate's large hole from the inside and swing the motor straight. The round boss centres itself in the hole.</li>
+        <li data-stages="2">The <b>right motor</b> the same way, past the back of the first.</li>
+        <li>Four <b>M3 × 8</b> screws per motor, from the ribbed side. Stop when they are snug: the motor's threads are only 4.5 mm deep and the plate is plastic.</li>
+        <li>Lead each motor's cable forward, up through the notch in the front edge of the electronics shelf, and plug it onto the header in front of its driver: left motor to the left driver.</li>
+      </ol>
+      <p class="more"><a href="../docs/assembly.html#6-motors">This step in the guide</a></p>
+    </section>
+
+    <section class="step" data-step="7" data-title="Wheels" hidden>
+      <h2>7. Wheels</h2>
       <ol class="subs">
         <li>Stretch a <b>tyre</b> over each rim. It sits between the rim's two lips; warming it in your hands helps.</li>
         <li>Drop an <b>M3 nut</b> into the slot in the end of each hub that will face the robot, and start an <b>M3 × 10</b> screw into it through the side of the hub, a turn or two.</li>
@@ -249,7 +267,7 @@
         <li>Tighten the clamp screw onto the shaft's flat. Firm, not brutal: the nut sits in plastic.</li>
       </ol>
       <p>Spin each wheel by hand: it must turn the motor without rubbing. Then lay the robot on its back for the <a href="../docs/firmware.html#first-start-step-by-step">first start</a>.</p>
-      <p class="more"><a href="../docs/assembly.html#5-wheels">This step in the guide</a></p>
+      <p class="more"><a href="../docs/assembly.html#7-wheels">This step in the guide</a></p>
     </section>
 
     <h2 id="parts-title">Parts in this step</h2>
@@ -257,7 +275,7 @@
     <label class="check"><input id="fade" type="checkbox" checked> Fade the parts that are already on</label>
     <p class="keys"><kbd>←</kbd> <kbd>→</kbd> step back and forward · <kbd>Space</kbd> play or pause</p>
 
-    <footer>The printed parts are the real models. The bought parts are simple stand-ins at their real sizes, so a board or a switch from another maker will look a little different. Wires are not shown.</footer>
+    <footer>The printed parts are the real models. The bought parts are simple stand-ins at their real sizes, so a board or a switch from another maker will look a little different. The wires are drawn taut, along the way they run; real ones have some slack.</footer>
   </aside>
 </div>
 <script type="module" src="assembly.js"></script>

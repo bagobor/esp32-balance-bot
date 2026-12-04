@@ -49,11 +49,12 @@ BOT_PARAMS="MOTOR_LENGTH=48 PRINT_HOLE_COMP=0.2" \
 | `assembly.py` | places every part in robot coordinates; assigns assembly steps and exploded-view offsets |
 | `checks.py` | STL checks, interference between all solids, clearances, fastener length rules |
 | `render.py` | off-screen VTK renderer (no window is opened) with Pillow labels |
-| `illustrations.py` | the nine pictures of the parts and assembly steps in `docs/img/` |
+| `illustrations.py` | the ten pictures of the parts and assembly steps in `docs/img/` |
 | `diagrams.py` | the five wiring, board and status-light pictures in `docs/img/` (`--list` prints the board's wire table) |
 | `stiffness.py` | estimate of how stiff the frame is against a sideways push, from the real cross-sections |
 | `simmesh.py` | the assembly as one mesh file for the simulator; the file's layout is described at its top |
 | `asmmesh.py` | every part on its own, with the way it goes on in its step, for the assembly guide in 3D; run it alone to rewrite only `assembly3d/parts.bin` |
+| `wires.py` | the wires of the assembly guide in 3D: where each one runs, as a tube `asmmesh.py` adds to its file. Nothing is printed or checked from it. |
 | `build.py` | the entry point |
 
 Coordinates: X to the robot's right, Y forward, Z up. The origin is the midpoint
