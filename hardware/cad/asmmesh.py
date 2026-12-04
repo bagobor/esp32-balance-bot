@@ -22,6 +22,7 @@ with all that is soldered to it, a cable.
 
     name      "motor_screw_R0"
     label     what the page calls it; pieces with one label are counted together
+    note      more about this one piece, shown when it is pointed at
     kind      "printed" | "vitamin" | "wire" | "fastener"
     step      the step that fits it, 1..7
     variant   "" for both ways to build the electronics, "A" for the
@@ -222,6 +223,12 @@ def _sim(vector):
 
 def write(items, path):
     """items: assembly.build().  Returns a one-line summary."""
+    return write_file(path, pieces(items), ground=P.GROUND_Z / 1000, bench=BENCH)
+
+
+def write_file(path, parts, **head):
+    """Writes these pieces, with `head` as further entries of the JSON.
+    soldermesh.py writes its file with this too.  Returns a one-line summary."""
     listed, meshes, data = [], [], b""
 
     def add(n, family, mesh, **flags):
@@ -236,8 +243,10 @@ def write(items, path):
         data += (simmesh._block(vertices, "<i2") + simmesh._block(normals, "i1")
                  + simmesh._block(triangles, index) + simmesh._block(edges, index))
 
-    for n, piece in enumerate(pieces(items)):
+    for n, piece in enumerate(parts):
         entry = {key: piece[key] for key in ("name", "label", "kind", "step", "variant")}
+        if piece.get("note"):
+            entry["note"] = piece["note"]
         if piece.get("group"):
             entry["group"] = piece["group"]
         entry["explode"] = _sim(piece["explode"])
@@ -260,8 +269,8 @@ def write(items, path):
         for points, radius, family in piece.get("tubes", []):
             add(n, family, wires.tube(points, radius), tube=True)
 
-    head = json.dumps({"unit": simmesh.UNIT, "ground": P.GROUND_Z / 1000, "bench": BENCH, "pieces": listed,
-                       "meshes": meshes}, separators=(",", ":")).encode()
+    head = json.dumps({"unit": simmesh.UNIT, **head, "pieces": listed, "meshes": meshes},
+                      separators=(",", ":"), ensure_ascii=False).encode()
     head += b" " * (-len(head) % 4)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(b"BBA1" + struct.pack("<I", len(head)) + head + data)

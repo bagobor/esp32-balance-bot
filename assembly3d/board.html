@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e6eaee">
+<title>Balance bot: soldering the board in 3D</title>
+<meta name="description" content="Solder the ESP32 balance bot's board part by part in 3D: the perfboard with its 39 wires, or the circuit board. Turn the model and point at any part or wire.">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-parts="board.bin">
+<div id="app">
+  <div id="stage">
+    <canvas id="view" aria-label="3D view of the board and its parts. Drag to turn it, scroll or pinch to zoom."></canvas>
+    <div id="where"><b id="where-title">Loading the parts</b><span id="where-sub"></span></div>
+    <div id="hint">Drag to turn · scroll or pinch to zoom · double-click to reset the view · point at a part or a wire for what it is</div>
+    <div id="tip" hidden></div>
+    <div id="failure"><p id="failure-text"></p></div>
+    <div id="transport">
+      <button id="prev" type="button" aria-label="Previous step">&#9664; Back</button>
+      <button id="play" type="button">Play</button>
+      <div id="scrub">
+        <div id="ticks" aria-hidden="true"></div>
+        <input id="progress" type="range" min="0" max="1000" value="0" aria-label="How far this step has gone">
+      </div>
+      <button id="next" type="button" aria-label="Next step">Next &#9654;</button>
+    </div>
+  </div>
+
+  <aside id="panel">
+    <a class="home" href="../">ESP32 balance bot</a>
+    <h1>Soldering the board in 3D</h1>
+    <p class="lede">Either board, part by part, in the order to solder it. Play a step, drag the slider to undo it, and turn the model. It is step 1 of the <a href="./?step=1">assembly in 3D</a>, in full.</p>
+
+    <span class="field-label" id="board-label">Board</span>
+    <div class="segmented" id="board" role="group" aria-labelledby="board-label">
+      <button type="button" data-board="A" aria-pressed="true">Method A: perfboard</button>
+      <button type="button" data-board="B" aria-pressed="false">Method B: circuit board</button>
+    </div>
+
+    <span class="field-label" id="steps-label">Step</span>
+    <ol id="steps" aria-labelledby="steps-label">
+      <li><button type="button" data-step="0">All<small>parts</small></button></li>
+      <li><button type="button" data-step="1">1<small>sockets</small></button></li>
+      <li><button type="button" data-step="2">2<small>converter</small></button></li>
+      <li data-variant="A"><button type="button" data-step="3">3<small>small parts</small></button></li>
+      <li data-variant="A"><button type="button" data-step="4">4<small>wires</small></button></li>
+      <li data-variant="A"><button type="button" data-step="5">5<small>sensor</small></button></li>
+      <li data-variant="B"><button type="button" data-step="3">3<small>last parts</small></button></li>
+    </ol>
+
+    <section class="step" data-step="0" data-title="All the parts" data-view="0 0.02 0 3.5 0.62 0.36">
+      <h2>All the parts</h2>
+      <p data-variant="A">A perfboard of 24 × 18 holes, the sockets and pin headers, the 5 V converter, four resistors, a diode, three capacitors, the motion sensor, and 39 wires on the solder side. <a href="../docs/wiring.html#method-a-the-perfboard">The wiring guide</a> has the layout drawn hole by hole and the table of wires.</p>
+      <p data-variant="B">The circuit board comes with its resistors, diode and DIP switches placed by machine. You solder in the sockets and pin headers, the terminal block, the fuse holder, the 5 V converter, two capacitors and the motion sensor. There are no wires. <a href="../hardware/pcb/#soldering">The board's page</a> has the order in full, also for a bare board.</p>
+      <p>The side with the two drivers is the robot's front. The view looks from behind the robot, so the board's left is on your left, as in the guide's pictures. What to buy is in the <a href="../hardware/BOM.html">parts list</a>.</p>
+    </section>
+
+    <section class="step" data-step="1" data-title="Sockets and pin headers" data-view="0 0.012 0 3.5 0.72 0.30" hidden>
+      <h2>1. Sockets and pin headers</h2>
+      <p data-variant="A">Many perfboards have corner holes of about 2 mm. Drill them out to 3.2 mm first, and keep solder 6 mm away from them: the board rests on the shelf's posts there.</p>
+      <p data-variant="B">The low parts go in first, and the machine has placed them already. The tall ones follow, lowest first.</p>
+      <ol class="subs">
+        <li>The two 22-pin <b>socket strips</b> for the ESP32 board. Plug the ESP32 board into them while you solder, so they stand straight and parallel.</li>
+        <li>The four 8-pin <b>socket strips</b> for the drivers. Plug a driver into each pair while you solder it.</li>
+        <li>The two 4-pin <b>pin headers</b> for the motor plugs, in front of the drivers, and the 3-pin header for the LED strip between them.</li>
+        <li data-variant="B">The <b>terminal block</b>, its wire openings towards the board's edge, and the <b>fuse holder</b>.</li>
+      </ol>
+    </section>
+
+    <section class="step" data-step="2" data-title="5 V converter" data-view="-0.004 0.008 -0.008 3.5 0.80 0.26" hidden>
+      <h2>2. The 5 V converter</h2>
+      <p>Set it to 5.0 V before it goes in: afterwards the ESP32 board covers it.</p>
+      <ol class="subs">
+        <li>
+          <span data-variant="A">Solder four short wire legs into the perfboard at the converter's corner pads, lay the <b>converter</b> on them with its input to the left, and solder each pad to its leg.</span>
+          <span data-variant="B">Solder four short wire legs into the holes <b>IN+</b>, <b>IN-</b>, <b>OUT+</b> and <b>OUT-</b>, lay the <b>converter</b> on them and solder each pad to its leg.</span>
+        </li>
+      </ol>
+    </section>
+
+    <section class="step" data-step="3" data-variant="A" data-title="Resistors, diode, capacitors" data-view="0 0.012 0 3.5 0.72 0.27" hidden>
+      <h2>3. Resistors, diode and capacitors</h2>
+      <p>Point at a part for its name and its job. <a href="../docs/wiring.html#method-a-the-perfboard">The layout picture</a> has every hole.</p>
+      <ol class="subs">
+        <li>The four <b>resistors</b>. R1, R2 and R4 lie flat. R3 stands upright at the left edge, one leg in a battery + pad and the other in the hole beside it: keep those two joints apart, with no solder between them.</li>
+        <li>The <b>diode</b>, its stripe to the left, and the small 100 nF <b>capacitor</b>.</li>
+        <li>The two <b>100 µF capacitors</b>, one beside each driver. Mind their polarity.</li>
+      </ol>
+    </section>
+
+    <section class="step" data-step="4" data-variant="A" data-title="Wires" data-view="0 0.012 0 3.5 0.95 0.27" hidden>
+      <h2>4. The wires</h2>
+      <p>Turn the board over, about its long side: left stays left. The wires run on the solder side, from joint to joint. Point at a wire for what it joins; <a href="../docs/wiring.html#method-a-the-perfboard">the table</a> lists all 39.</p>
+      <ol class="subs">
+        <li><b>Battery +</b>, wires 1 to 4. Wires 1 to 3 carry the motor current: use the thick wire.</li>
+        <li><b>Ground</b> from the battery − pads, wires 5 to 8. Thick wire for 5 to 7.</li>
+        <li>Logic <b>ground</b> and <b>5 V</b>, wires 9 to 14.</li>
+        <li><b>3.3 V</b>, wires 15 to 19. With drivers other than the A4988, wires 16 to 19 <a href="../docs/wiring.html#stepper-drivers">change</a>.</li>
+        <li>The <b>signals</b>, wires 20 to 29.</li>
+        <li>The ten <b>short links</b>, 30 to 39. They join neighbouring holes, and a blob of solder will do.</li>
+      </ol>
+    </section>
+
+    <section class="step" data-step="5" data-variant="A" data-title="Motion sensor" data-view="0 0.010 0.004 3.5 0.78 0.27" hidden>
+      <h2>5. The motion sensor</h2>
+      <ol class="subs">
+        <li>Turn the board back. Solder the <b>MPU6050 module</b> on by the pin header it comes with, flat, where the ESP32 board will cover it.</li>
+      </ol>
+      <p>The board is done. Next come its power leads, the checks and the drivers: <a href="./?step=1">step 1 of the assembly</a>.</p>
+    </section>
+
+    <section class="step" data-step="3" data-variant="B" data-title="Capacitors and motion sensor" data-view="0 0.012 0 3.5 0.72 0.27" hidden>
+      <h2>3. Capacitors and motion sensor</h2>
+      <ol class="subs">
+        <li>The two <b>100 µF capacitors</b>, the + lead in the square pad.</li>
+        <li>The <b>MPU6050 module</b>, flat on its pin header.</li>
+      </ol>
+      <p>Then set the <a href="../hardware/pcb/#switches-for-the-driver-type">DIP switch under each driver</a> for your driver type: the drivers will cover the switches.</p>
+      <p>The board is done. Next come its power leads, the checks and the drivers: <a href="./?step=1&amp;board=b">step 1 of the assembly</a>.</p>
+    </section>
+
+    <h2 id="parts-title">Parts in this step</h2>
+    <ul id="parts"></ul>
+    <label class="check"><input id="fade" type="checkbox" checked> Fade the parts that are already on</label>
+    <p class="keys"><kbd>←</kbd> <kbd>→</kbd> step back and forward · <kbd>Space</kbd> play or pause</p>
+
+    <footer>The parts are simple stand-ins at their real sizes and in their real places.<span data-variant="A"> The wires are drawn taut and straight from joint to joint, each kind at its own depth under the board; lay real ones flat against it.</span></footer>
+  </aside>
+</div>
+<script type="module" src="assembly.js"></script>
+</body>
+</html>

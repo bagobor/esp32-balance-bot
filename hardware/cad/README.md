@@ -16,19 +16,21 @@ hardware/cad/.venv/bin/python hardware/cad/build.py
 
 This rewrites `hardware/stl/*.stl`, `hardware/step/*.step`, its pictures in
 `docs/img/`, `simulator/robot.bin` (the assembled robot as the
-[simulator](../../docs/simulator.md) draws it) and `assembly3d/parts.bin`
+[simulator](../../docs/simulator.md) draws it), `assembly3d/parts.bin`
 (every part on its own, for the
-[assembly guide in 3D](https://bagobor.github.io/esp32-balance-bot/assembly3d/)),
+[assembly guide in 3D](https://bagobor.github.io/esp32-balance-bot/assembly3d/))
+and `assembly3d/board.bin` (both boards part by part, for the
+[soldering in 3D](https://bagobor.github.io/esp32-balance-bot/assembly3d/board.html)),
 prints the part table and runs the checks. The [circuit board's files](../pcb/README.md) and
 pictures are not written here but by
 [`hardware/kicad/export.py`](../kicad/README.md). The exit code is non-zero if a check
-fails. A full build takes about a minute.
+fails. A full build takes about three minutes.
 
 | Option | Effect |
 | --- | --- |
 | `--no-render` | skip the pictures |
 | `--no-checks` | skip the interference and clearance checks |
-| `--out DIR` | write `hardware/`, `docs/img/`, `simulator/robot.bin` and `assembly3d/parts.bin` under `DIR` instead of the repository |
+| `--out DIR` | write `hardware/`, `docs/img/`, `simulator/robot.bin` and `assembly3d/*.bin` under `DIR` instead of the repository |
 
 To try a value without editing a file, pass it in `BOT_PARAMS`:
 
@@ -54,6 +56,7 @@ BOT_PARAMS="MOTOR_LENGTH=48 PRINT_HOLE_COMP=0.2" \
 | `stiffness.py` | estimate of how stiff the frame is against a sideways push, from the real cross-sections |
 | `simmesh.py` | the assembly as one mesh file for the simulator; the file's layout is described at its top |
 | `asmmesh.py` | every part on its own, with the way it goes on in its step, for the assembly guide in 3D; run it alone to rewrite only `assembly3d/parts.bin` |
+| `soldermesh.py` | both boards part by part in the order of soldering, with the perfboard's wires from `board.py`, for the soldering page in 3D; run it alone to rewrite only `assembly3d/board.bin` |
 | `wires.py` | the wires of the assembly guide in 3D: where each one runs, as a tube `asmmesh.py` adds to its file. Nothing is printed or checked from it. |
 | `build.py` | the entry point |
 

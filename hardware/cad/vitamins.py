@@ -68,6 +68,14 @@ def board_groups(fab=False):
     builder handles as one piece: "board" (the board with all that is
     soldered to it), "esp32", "driver_left", "driver_right", and on the
     circuit board "fuse".  Stand-in blocks, laid out as board.py says."""
+    return [(group, shape, family) for _part, group, shape, family in board_parts(fab)]
+
+
+def board_parts(fab=False):
+    """board_groups() with, first, the name of the part each shape belongs
+    to: what is soldered in as one thing ("esp_socket_J1", "converter",
+    "C1", "terminal").  The board itself is "pcb", and what a machine places
+    on the circuit board "smd" and "switch_left", "switch_right"."""
     hx, hy = P.PCB_HOLE_DX / 2, P.PCB_HOLE_DY / 2
     t = P.PCB_T
     socket, plug = B.SOCKET_H, B.PLUG_H     # pin socket, and the plastic of the pins that go into it
@@ -80,52 +88,52 @@ def board_groups(fab=False):
     for sx in (-1, 1):
         for sy in (-1, 1):
             board = board.cut(cyl(3.2, t, (sx * hx, sy * hy, 0), (0, 0, 1)))
-    out = [("board", board.val(), "pcb")]
+    out = [("pcb", "board", board.val(), "pcb")]
 
-    def add(shape, family, group="board"):
-        out.append((group, shape.val(), family))
+    def add(part, shape, family, group="board"):
+        out.append((part, group, shape.val(), family))
 
-    def strip(col0, col1, row0, row1, z0, z1, family="socket"):
+    def strip(part, col0, col1, row0, row1, z0, z1, family="socket"):
         """A row of pin sockets / headers over these holes."""
         h = B.PITCH / 2
-        add(box(B.x(col0) - h, B.x(col1) + h, B.y(row0) - h, B.y(row1) + h, z0, z1), family)
+        add(part, box(B.x(col0) - h, B.x(col1) + h, B.y(row0) - h, B.y(row1) + h, z0, z1), family)
 
     # ESP32-S3 devkit
-    for row in (B.ESP_J1_ROW, B.ESP_J3_ROW):
-        strip(*B.ESP_COLS, row, row, t, up)
+    for name, row in (("J1", B.ESP_J1_ROW), ("J3", B.ESP_J3_ROW)):
+        strip(f"esp_socket_{name}", *B.ESP_COLS, row, row, t, up)
     x0, x1, y0, y1 = B.esp_body()
     yc = (y0 + y1) / 2
-    add(box(x0, x1, y0, y1, up, up + 1.6), "module", "esp32")
+    add("esp32", box(x0, x1, y0, y1, up, up + 1.6), "module", "esp32")
     ax0, ax1, ay0, ay1 = B.esp_antenna()                                                     # radio module: its can,
-    add(box(ax1 - B.ESP_MODULE[0], ax0, ay0, ay1, up + 1.6, up + 4.8), "steel", "esp32")
-    add(box(ax0, ax1, ay0, ay1, up + 1.6, up + 2.4), "black", "esp32")                       # and the antenna beyond the board
+    add("esp32", box(ax1 - B.ESP_MODULE[0], ax0, ay0, ay1, up + 1.6, up + 4.8), "steel", "esp32")
+    add("esp32", box(ax0, ax1, ay0, ay1, up + 1.6, up + 2.4), "black", "esp32")                       # and the antenna beyond the board
     for sy in (-1, 1):                                                                       # USB sockets
         yu = yc + sy * B.ESP_USB_OFFSET
-        add(box(x0 - 1.0, x0 + 4.6, yu - 3.75, yu + 3.75, up + 1.6, up + 4.3), "steel", "esp32")
+        add("esp32", box(x0 - 1.0, x0 + 4.6, yu - 3.75, yu + 3.75, up + 1.6, up + 4.3), "steel", "esp32")
     # stepper drivers with heat sinks
     for side in B.DRIVER_COL:
         c = B.DRIVER_COL[side]
-        for row in (B.DRIVER_SIGNAL_ROW, B.DRIVER_POWER_ROW):
-            strip(c, c + 7, row, row, t, up)
+        for name, row in (("signal", B.DRIVER_SIGNAL_ROW), ("power", B.DRIVER_POWER_ROW)):
+            strip(f"driver_socket_{side}_{name}", c, c + 7, row, row, t, up)
         x0, x1, y0, y1 = B.driver_body(side)
-        add(box(x0, x1, y0, y1, up, up + 1.6), "driver", f"driver_{side}")
+        add(f"driver_{side}", box(x0, x1, y0, y1, up, up + 1.6), "driver", f"driver_{side}")
         xc, yc = (x0 + x1) / 2, (y0 + y1) / 2
-        add(box(xc - 4.5, xc + 4.5, yc - 4.5, yc + 4.5, up + 1.6, up + 7.6), "steel", f"driver_{side}")
+        add(f"driver_{side}", box(xc - 4.5, xc + 4.5, yc - 4.5, yc + 4.5, up + 1.6, up + 7.6), "steel", f"driver_{side}")
         cols = B.motor_cols(side)
-        strip(cols[0], cols[-1], B.MOTOR_ROW, B.MOTOR_ROW, t, t + 8.5)     # motor header
+        strip(f"motor_header_{side}", cols[0], cols[-1], B.MOTOR_ROW, B.MOTOR_ROW, t, t + 8.5)
     # IMU on its pin header, 5 V converter, LED strip header
-    strip(B.IMU_COL, B.IMU_COL + 7, B.IMU_ROW, B.IMU_ROW, t, t + plug)
+    strip("imu", B.IMU_COL, B.IMU_COL + 7, B.IMU_ROW, B.IMU_ROW, t, t + plug)
     x0, x1, y0, y1 = B.imu_body()
-    add(box(x0, x1, y0, y1, t + plug, t + plug + 1.6), "blue")
+    add("imu", box(x0, x1, y0, y1, t + plug, t + plug + 1.6), "blue")
     x0, x1, y0, y1 = B.CONVERTER
-    add(box(x0, x1, y0, y1, t + 0.5, t + 2.1), "blue")
-    add(box(x0 + 7, x0 + 14, y0 + 5, y0 + 12, t + 2.1, t + 5.5), "black")                    # its coil
-    strip(B.STRIP_COL, B.STRIP_COL, B.STRIP_ROWS[0], B.STRIP_ROWS[-1], t, t + 8.5)
+    add("converter", box(x0, x1, y0, y1, t + 0.5, t + 2.1), "blue")
+    add("converter", box(x0 + 7, x0 + 14, y0 + 5, y0 + 12, t + 2.1, t + 5.5), "black")                    # its coil
+    strip("strip_header", B.STRIP_COL, B.STRIP_COL, B.STRIP_ROWS[0], B.STRIP_ROWS[-1], t, t + 8.5)
     # the two capacitors
     for ref, _value, _use, a, b, fit in B.SMALL:
         if fit == "can":
             at = ((B.x(a[0]) + B.x(b[0])) / 2, (B.y(a[1]) + B.y(b[1])) / 2, t)
-            add(cyl(B.CAN_D, B.CAN_H, at, (0, 0, 1)), "black")
+            add(ref, cyl(B.CAN_D, B.CAN_H, at, (0, 0, 1)), "black")
     if not fab:
         return out
 
@@ -133,14 +141,14 @@ def board_groups(fab=False):
     # under each driver, the terminal block, and the fuse in its holder.
     for ref in B.SMD:
         (x0, x1, y0, y1), high = B.smd_body(ref)
-        add(box(x0, x1, y0, y1, t, t + high), "strip" if ref.startswith("C") else "black")
+        add("smd", box(x0, x1, y0, y1, t, t + high), "strip" if ref.startswith("C") else "black")
     for side in B.SWITCH_REF:
         x0, x1, y0, y1 = B.switch_body(side, B.SWITCH_PLASTIC)
         _cx, cy = B.switch_centre(side)
         top = t + B.SWITCH_BODY[2] - 0.6
-        add(box(x0, x1, y0, y1, t + 0.4, top), "strap")
+        add(f"switch_{side}", box(x0, x1, y0, y1, t + 0.4, top), "strap")
         for x, _y in B.switch_pins(side)[:len(B.SWITCH_WAYS)]:                               # its four slides
-            add(box(x - 0.6, x + 0.6, cy - 0.2, cy + 1.9, top, top + 0.6), "strip")
+            add(f"switch_{side}", box(x - 0.6, x + 0.6, cy - 0.2, cy + 1.9, top, top + 0.6), "strip")
     x0, x1, y0, y1 = B.terminal_body()
     wires = B.TERMINAL_WIRES
     body = box(x0, x1, y0, y1, t, t + B.TERMINAL_H).edges(("<X" if wires < 0 else ">X") + " and >Z").chamfer(2.2)
@@ -150,14 +158,48 @@ def board_groups(fab=False):
         xs = px - wires * 0.6
         body = body.cut(cyl(3.0, 2.5, (xs, py, t + B.TERMINAL_H - 2.5), (0, 0, 1)))          # the screw's well
         body = body.cut(box(*face, py - 1.25, py + 1.25, t + 1.2, t + 4.0))                  # the wire's opening
-        add(cyl(2.6, 1.0, (xs, py, t + B.TERMINAL_H - 2.5), (0, 0, 1)), "steel")
-    add(body, "terminal")
+        add("terminal", cyl(2.6, 1.0, (xs, py, t + B.TERMINAL_H - 2.5), (0, 0, 1)), "steel")
+    add("terminal", body, "terminal")
     x0, x1, y0, y1 = B.fuse_holder_body()
-    add(box(x0, x1, y0, y1, t, t + B.FUSE_HOLDER[2]).edges("|Z").fillet(0.6), "socket")
+    add("fuse_holder", box(x0, x1, y0, y1, t, t + B.FUSE_HOLDER[2]).edges("|Z").fillet(0.6), "socket")
     x0, x1, y0, y1 = B.fuse_body()
     z0 = t + B.FUSE_HOLDER[2]
-    add(box(x0, x1, y0, y1, z0, z0 + B.FUSE_BODY[2]).edges("|X").fillet(1.0), "fuse", "fuse")
+    add("fuse", box(x0, x1, y0, y1, z0, z0 + B.FUSE_BODY[2]).edges("|X").fillet(1.0), "fuse", "fuse")
     return out
+
+
+def small_part(ref):
+    """A resistor, the diode or the small capacitor as it stands on the
+    perfboard, as [(shape, family)] in the board's own frame (underside at
+    z = 0).  The two large capacitors are in board_parts()."""
+    _value, _use, a, b, fit = next(row[1:] for row in B.SMALL if row[0] == ref)
+    t, wire = P.PCB_T, 0.6
+    (ax, ay), (bx, by) = (B.x(a[0]), B.y(a[1])), (B.x(b[0]), B.y(b[1]))
+    span = ((bx - ax) ** 2 + (by - ay) ** 2) ** 0.5
+    along = ((bx - ax) / span, (by - ay) / span, 0)
+    mid = ((ax + bx) / 2, (ay + by) / 2)
+
+    def at(d, z):
+        """The point d along the part from its middle, at height z."""
+        return (mid[0] + along[0] * d, mid[1] + along[1] * d, z)
+
+    if fit == "upright":                                    # stands on its first hole, its lead bent over to the second
+        top = t + 8.3
+        return [(cyl(2.3, 6.0, (ax, ay, t + 0.8), (0, 0, 1)).val(), "resistor"),
+                (cyl(wire, top - t, (ax, ay, t), (0, 0, 1)).val(), "steel"),
+                (cyl(wire, span, (ax, ay, top), along).val(), "steel"),
+                (cyl(wire, top - t, (bx, by, t), (0, 0, 1)).val(), "steel")]
+    high = t + 1.5
+    legs = [(cyl(wire, span, (ax, ay, high), along).val(), "steel")]
+    legs += [(cyl(wire, high - t, (x, y, t), (0, 0, 1)).val(), "steel") for x, y in ((ax, ay), (bx, by))]
+    if ref.startswith("C"):                                 # a ceramic disc, on edge
+        return [(box(-2.5, 2.5, -1.2, 1.2, high - 0.4, high + 3.6).val()
+                 .rotate(cq.Vector(0, 0, 0), cq.Vector(0, 0, 1), 90 if abs(along[1]) > 0.5 else 0)
+                 .translate(cq.Vector(mid[0], mid[1], 0)), "fuse")] + legs
+    if ref.startswith("D"):                                 # its stripe at the first hole
+        return [(cyl(2.6, 5.0, at(-2.5, high), along).val(), "black"),
+                (cyl(2.7, 0.9, at(-2.1, high), along).val(), "strip")] + legs
+    return [(cyl(2.3, 6.0, at(-3.0, high), along).val(), "resistor")] + legs
 
 
 def led_strip():

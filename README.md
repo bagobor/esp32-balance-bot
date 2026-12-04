@@ -21,6 +21,7 @@ The repository holds everything:
 | [3D models](hardware/stl) | six printable parts, no supports, fit a 180 mm bed; [STEP](hardware/step) and the [CadQuery source](hardware/cad) included |
 | [Assembly guide](docs/assembly.md) | seven illustrated steps, for either board |
 | [Assembly in 3D](https://bagobor.github.io/esp32-balance-bot/assembly3d/) | the same seven steps in the browser: every part and wire goes on in turn, on a model you can turn |
+| [Soldering in 3D](https://bagobor.github.io/esp32-balance-bot/assembly3d/board.html) | the soldering order of either board in the browser: part by part, then the perfboard's 39 wires on its solder side |
 | [Wiring](docs/wiring.md) | power and signal diagrams, driver settings, and method A: the perfboard hole by hole |
 | [Circuit board](hardware/pcb/README.md) | method B: the same board to order instead of a perfboard: a [KiCad 10 project](hardware/kicad), Gerbers, and the files to have the small parts soldered on |
 | [Firmware](docs/firmware.md) | flashing, first start, safety behaviour |
@@ -111,7 +112,8 @@ core/        the balance controller, plain C++ with no ESP32 code in it
 firmware/    PlatformIO project: sensors, step pulses, WiFi, the control loop
 remote/      the remote-control page (one HTML file, packed into the firmware)
 simulator/   the browser simulator
-assembly3d/  the assembly guide in 3D: every part, fitted step by step
+assembly3d/  the assembly guide in 3D: every part, fitted step by step,
+             and the soldering of the board
 hardware/    parts list, STL and STEP files, CadQuery source,
              kicad/: the circuit board's KiCad project,
              pcb/: its fabrication and assembly files

@@ -157,6 +157,10 @@ Solder in this order:
 6. screw the board to its posts in the robot
 7. plug in the drivers, then the ESP32 board
 
+Steps 1 to 5 can be played [in 3D](https://bagobor.github.io/esp32-balance-bot/assembly3d/board.html): each part goes on in turn, the
+board turns over for the wires, and pointing at a wire names the pads it
+joins.
+
 The ESP32 board covers part of the rear left board screw, which is why it
 goes in last. Many perfboards have corner holes of about 2 mm: drill them out to
 3.2 mm, and keep solder and wires 6 mm away from them, because the board
