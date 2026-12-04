@@ -94,8 +94,8 @@ Every part's place is printed on the board. Solder in, in this order
    its wire openings towards the board's edge; the fuse holder
 2. the 5 V converter on four short wire legs, in the holes `IN+`, `IN-`,
    `OUT+` and `OUT-`
-3. the two 100 µF capacitors, + lead in the square pad, and the IMU, flat
-   on its pin header
+3. the IMU, flat on its pin header, and the two 100 µF capacitors, + lead
+   in the square pad
 
 Then set the DIP switch under each driver for your
 [driver type](../hardware/pcb/README.md#switches-for-the-driver-type):

@@ -44,9 +44,10 @@ DEPTH = {"vbat": 0.9, "gnd": 2.2, "5v": 3.2, "3v3": 3.9, "en": 4.6, "step": 5.3,
 WIRE_STAGES = [(4, "the battery + wires"), (8, "ground from the battery"), (14, "logic ground and 5 V"),
                (19, "3.3 V"), (29, "the signals"), (39, "the short links")]
 NET_NAMES = {"vbat": "battery +"}                    # where the wiring pictures' key says more than a label needs
-EXPLODE = {1: 30.0, 2: 14.0, 3: 22.0}                # by step: how far above the board in the exploded view;
+EXPLODE = {1: 30.0, 2: 14.0}                         # by step: how far above the board in the exploded view;
                                                       # the board itself stays down
-IMU_LIFT = 40.0                                      # and the motion sensor, on either board
+IMU_LIFT, SMALL_LIFT = 40.0, 22.0                    # and the motion sensor and the small parts, on either board
+SMALL = 4                                            # the perfboard's step for its small parts
 
 SOCKETS = {     # part: (stage of step 1, label, note)
     "esp_socket_J1": (0, "Socket strip, 22 pins", "for the ESP32 board, the row nearer the drivers"),
@@ -87,7 +88,8 @@ def _small_parts(variant):
         if fit == "can":
             continue
         kind = {"R": "Resistor", "D": "Diode", "C": "Capacitor"}[ref[0]]
-        piece = _piece(ref, f"{kind}, {value}", variant, 3, 0 if kind == "Resistor" else 1, f"{ref}: {use}")
+        piece = _piece(ref, f"{kind}, {value}", variant, SMALL, 0 if kind == "Resistor" else 1, f"{ref}: {use}",
+                       lift=SMALL_LIFT)
         piece["shapes"] = V.small_part(ref)
         out.append(piece)
     return out
@@ -142,13 +144,14 @@ def pieces():
                 to = piece(part, label, variant, 1, stage, note)
             elif part == "converter":
                 to = piece(part, CONVERTER[0], variant, 2, 0, CONVERTER[1])
-            elif part == "imu":                             # the last part on either board: before the wires
-                step, stage = (3, 1) if fab else (4, 0)
-                to = piece(part, IMU[0], variant, step, stage, IMU[1], lift=IMU_LIFT)
+            elif part == "imu":                             # right after the converter, on either board
+                to = piece(part, IMU[0], variant, 3, 0, IMU[1], lift=IMU_LIFT)
             else:                                           # C1, C2
                 use = next(use for ref, _value, use, *_rest in B.SMALL if ref == part)
-                to = piece(part, "Capacitor, 100 \u00b5F", variant, 3, 0 if fab else 2,
-                           f"{part}: {use}; its + lead goes under the +, the can's stripe is at the \u2212 lead")
+                step, stage = (3, 1) if fab else (SMALL, 2)  # the last parts on the component side
+                to = piece(part, "Capacitor, 100 \u00b5F", variant, step, stage,
+                           f"{part}: {use}; its + lead goes under the +, the can's stripe is at the \u2212 lead",
+                           lift=SMALL_LIFT)
                 to["shapes"] += V.can_marks(part)
             to["shapes"].append((shape, family))
         if not fab:
