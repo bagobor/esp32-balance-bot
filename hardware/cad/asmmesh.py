@@ -65,6 +65,7 @@ from pathlib import Path
 import numpy as np
 
 import assembly
+import board as B
 import params as P
 import simmesh
 import vitamins as V
@@ -174,6 +175,8 @@ def _boards(explode):
         groups = {}
         for group, shape, family in V.board_groups(fab):
             groups.setdefault(group, []).append((assembly.place(shape, **frame), family))
+        for ref in (row[0] for row in B.SMALL if row[-1] == "can"):         # which lead of a capacitor is +
+            groups["board"] += [(assembly.place(shape, **frame), family) for shape, family in V.can_marks(ref)]
         boards.append(dict(name=f"board_{variant}", label=BOARD_LABELS[variant], kind="vitamin", step=1,
                            variant=variant, group="electronics", explode=explode, moves=onto_posts, pop=None,
                            shapes=groups.pop("board")))
