@@ -17,11 +17,11 @@ The repository holds everything:
 
 | | |
 |---|---|
-| [Parts list](hardware/BOM.md) | what to buy and what to print |
+| [Parts list](hardware/BOM.md) | what to buy and what to print, with a list of electronics for each of the two ways to build the board |
 | [3D models](hardware/stl) | six printable parts, no supports, fit a 180 mm bed; [STEP](hardware/step) and the [CadQuery source](hardware/cad) included |
-| [Assembly guide](docs/assembly.md) | five illustrated steps |
-| [Wiring](docs/wiring.md) | power and signal diagrams, the board hole by hole, driver settings |
-| [Circuit board](hardware/pcb/README.md) | the same board to order instead of a perfboard: a [KiCad 10 project](hardware/kicad), Gerbers, and the files to have the small parts soldered on |
+| [Assembly guide](docs/assembly.md) | five illustrated steps, for either board |
+| [Wiring](docs/wiring.md) | power and signal diagrams, driver settings, and method A: the perfboard hole by hole |
+| [Circuit board](hardware/pcb/README.md) | method B: the same board to order instead of a perfboard: a [KiCad 10 project](hardware/kicad), Gerbers, and the files to have the small parts soldered on |
 | [Firmware](docs/firmware.md) | flashing, first start, safety behaviour |
 | [Remote control](remote/index.html) | a web page served by the robot itself; nothing to install on the phone |
 | [Simulator](docs/simulator.md) | the robot's real control code balancing a physics model in the browser |
@@ -67,11 +67,18 @@ project's site, with nothing to install:
 
 ## Build one
 
-1. Order the parts and print the models: [hardware/BOM.md](hardware/BOM.md)
-2. Solder the board: [docs/wiring.md](docs/wiring.md), on a perfboard or on
-   the [circuit board](hardware/pcb/README.md) you can order from the files
-   in `hardware/pcb/`
-3. Put it together: [docs/assembly.md](docs/assembly.md)
+1. Choose how to build the board. Both ways carry the same circuit:
+   - **Method A, perfboard**: solder every part and 39 wires onto a
+     50 × 70 mm perfboard, hole by hole after
+     [docs/wiring.md](docs/wiring.md#method-a-the-perfboard). Nothing to
+     order and wait for.
+   - **Method B, circuit board**: order the [circuit board](hardware/pcb/README.md)
+     from the files in `hardware/pcb/` with its small parts placed by
+     machine, and solder in the sockets and connectors. No wires.
+2. Order the parts and print the models: [hardware/BOM.md](hardware/BOM.md)
+   has a list of electronics for each method
+3. Solder the board, then put the robot together:
+   [docs/assembly.md](docs/assembly.md)
 4. Flash and start it: [docs/firmware.md](docs/firmware.md)
 
 ```bash
@@ -83,10 +90,11 @@ pio run -t upload
 
 ![The circuit board, revision 7, as KiCad renders it](docs/img/pcb_3d.png)
 
-Revision 7, 82 × 54 mm, two layers. The ESP32-S3 board, the two stepper
-drivers and the MPU6050 plug into its sockets; the resistors, the diode,
-a capacitor and the two DIP switches are surface-mount parts a board house
-can solder on. JLCPCB quoted 5 boards with all 5 assembled at 21.44 USD
+Revision 7, 82 × 54 mm, two layers: method B of the two ways to build the
+board. The ESP32-S3 board and the two stepper drivers plug into its
+sockets and the MPU6050 is soldered onto a pin header; the resistors, the
+diode, a capacitor and the two DIP switches are surface-mount parts a
+board house can solder on. JLCPCB quoted 5 boards with all 5 assembled at 21.44 USD
 before shipping (December 2026). [hardware/pcb](hardware/pcb/README.md)
 has the files to upload and the settings to choose;
 [hardware/kicad](hardware/kicad) is the source.
@@ -130,8 +138,8 @@ pip install markdown-it-py && python3 tools/site.py
 
 The firmware builds, the controller passes its tests against the physics
 model, and the printed parts pass the CAD checks (watertight, no
-collisions, screw lengths). The circuit board's files pass their own
-checks against the wiring. The design has **not yet been built and driven
+collisions, screw lengths). The circuit board passes KiCad's design
+rule check and its check against the schematic. The design has **not yet been built and driven
 as hardware**: the default gains come from the simulator, the parts have
 not been test-printed and the circuit board has not been manufactured.
 Expect to trim a gain or a hole size on the first build, and please open

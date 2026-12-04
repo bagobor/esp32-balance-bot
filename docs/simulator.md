@@ -65,7 +65,7 @@ simulator. Pages from other web sites cannot, and it serves the
 
 The three plots show the last few seconds: tilt (actual, sensed and
 target), speed (actual and asked for), and how much of the motors' torque
-is in use. When the effort plot hits the red band the motors are skipping
+is in use. When the effort line turns red the motors are skipping
 steps, which on the real robot is the click-and-fall failure.
 
 **Status lights** shows the robot's LED strip, both on the robot in the 3D
@@ -90,7 +90,7 @@ motor strength, sensor noise.
  core/wasm/api.cpp           a thin C interface over both
         │ Emscripten
         ▼
- simulator/balance_core.wasm (13 KB, no dependencies)
+ simulator/balance_core.wasm (16 KB, no dependencies)
         ▲
  simulator/sim.js            user interface, plots, joystick
  simulator/gl.js             the 3D view (plain WebGL, no libraries)

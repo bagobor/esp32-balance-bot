@@ -5,7 +5,7 @@ Item #,Designator,Qty,Manufacturer,Mfg Part #,Description / Value,Package/Footpr
 4,R2,1,UNI-ROYAL,0805W8F3300T5E,"Resistor 330 ohm 1 %, 0805",0805,SMD,Top side. LCSC C17630
 5,R3,1,UNI-ROYAL,0805W8F1003T5E,"Resistor 100 kohm 1 %, 0805",0805,SMD,Top side. LCSC C149504
 6,R4,1,UNI-ROYAL,0805W8F2202T5E,"Resistor 22 kohm 1 %, 0805",0805,SMD,Top side. LCSC C17560
-7,"S1,S2",2,YE,DSIC04LSGET,"DIP switch, 4 way, 2.54 mm, surface mount","SMD-8, gull-wing, 6.0 x 10.2 mm body",SMD,"Top side. LCSC C54950; between its driver's sockets; pin 1 at the end marked 1, right below the driver's MS1 pin"
+7,"S1,S2",2,YE,DSIC04LSGET,"DIP switch, 4 way, 2.54 mm, surface mount","SMD-8, gull-wing, 6.0 x 10.2 mm body",SMD,"Top side. LCSC C54950; between its driver's sockets; pin 1 at the end marked 1, right above the driver's MS1 pin"
 8,"C1,C2",2,Panasonic,ECA-1EM101,Aluminium electrolytic capacitor 100 uF 25 V,"Radial, 6.3 x 11.2 mm, 2.5 mm lead spacing",Thru-hole,"Top side. Polarised: + lead in the square pad, marked + on the board"
 9,"J1,J2",2,Sullins Connector Solutions,PPTC221LFBN-RC,"Socket strip 1 x 22, 2.54 mm, straight, 8.5 mm high","1 x 22, 2.54 mm pitch",Thru-hole,"Top side. J1: socket for the ESP32 board, its header J1; J2: socket for the ESP32 board, its header J3"
 10,"J3,J4,J5,J6",4,Sullins Connector Solutions,PPTC081LFBN-RC,"Socket strip 1 x 8, 2.54 mm, straight, 8.5 mm high","1 x 8, 2.54 mm pitch",Thru-hole,"Top side. J3: socket for the left driver, signal side; J4: socket for the left driver, motor side; J5: socket for the right driver, signal side; J6: socket for the right driver, motor side"

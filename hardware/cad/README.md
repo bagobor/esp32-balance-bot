@@ -14,17 +14,19 @@ uv pip install --python hardware/cad/.venv/bin/python -r hardware/cad/requiremen
 hardware/cad/.venv/bin/python hardware/cad/build.py
 ```
 
-This rewrites `hardware/stl/*.stl`, `hardware/step/*.step`, `docs/img/*.png`,
-`simulator/robot.bin` (the assembled robot as the [simulator](../../docs/simulator.md)
-draws it) and the [circuit board's files](../pcb/README.md) in `hardware/pcb/`,
-prints the part table and runs the checks. The exit code is non-zero if a check
+This rewrites `hardware/stl/*.stl`, `hardware/step/*.step`, its pictures in
+`docs/img/` and `simulator/robot.bin` (the assembled robot as the
+[simulator](../../docs/simulator.md) draws it), prints the part table and
+runs the checks. The [circuit board's files](../pcb/README.md) and
+pictures are not written here but by
+[`hardware/kicad/export.py`](../kicad/README.md). The exit code is non-zero if a check
 fails. A full build takes about a minute.
 
 | Option | Effect |
 | --- | --- |
 | `--no-render` | skip the pictures |
 | `--no-checks` | skip the interference and clearance checks |
-| `--out DIR` | write `hardware/` (with `hardware/pcb/`), `docs/img/` and `simulator/robot.bin` under `DIR` instead of the repository |
+| `--out DIR` | write `hardware/`, `docs/img/` and `simulator/robot.bin` under `DIR` instead of the repository |
 
 To try a value without editing a file, pass it in `BOT_PARAMS`:
 
@@ -63,10 +65,12 @@ of the wheel axle, which runs along X. The ground is at `z = -TIRE_OD / 2`.
   intended overlap: the tyre is modelled relaxed, 0.6 mm smaller than the rim.
 - Shelf holes line up with the side-plate holes, and each screw length matches
   the stack it goes through.
-- The circuit board's files, read back from disk, make every connection of
-  `board.py` and no other, keep the distances a board house asks for and fit
-  the electronics shelf. The [circuit board page](../pcb/README.md#what-has-been-checked)
-  lists the rules.
+
+The circuit board is not checked here: KiCad checks it, and
+[`export.py`](../kicad/README.md#checked) compares its outline and
+mounting holes with `params.py`. The
+[circuit board page](../pcb/README.md#what-has-been-checked) lists what
+is checked.
 
 It also prints an estimate of the frame's sideways stiffness next to the same
 frame made of flat plates and flat trays. The estimate treats the screw joints
@@ -109,8 +113,10 @@ shaft bore and to the switch and jack cut-outs. For one kind of hole only, chang
 **LED strip.** The strip lies in a channel in the top shelf, `STRIP_RECESS`
 deep and `STRIP_CHANNEL_W` wide, with its LEDs below the surface so that
 nothing rubs on them when the robot falls or is carried. A coated strip is
-taller than the bare one assumed in `STRIP_H`: raise `STRIP_RECESS` with it
-(the build checks what is left under the channel). `STRIP_Y` moves the
+taller than the bare one assumed in `STRIP_H`, and the channel has little
+room to follow: the shelf's nuts lie right under it, so the build passes
+with at most `STRIP_RECESS=2.6` and `STRIP_FLOOR=1.2`, 0.2 mm deeper.
+Peel the coating off instead. `STRIP_Y` moves the
 channel, `STRIP_SLOT_L` and `STRIP_SLOT_W` size the slot its wires drop
 through in the top shelf and the battery shelf. `STRIP_LEDS` and
 `STRIP_PITCH` describe the strip that is drawn. The channel faces the bed
@@ -134,8 +140,9 @@ sits over one of the printed posts, and the pictures and the wire table in
 first drawn from it too, but is now drawn in KiCad
 ([`hardware/kicad/`](../kicad/)): a change to the perfboard here does not
 reach it, so make the same change in KiCad. `FAB_PCB_L`, `FAB_PCB_W` and
-the hole pattern below are what the printed shelf is made to; the KiCad
-project's own check compares its outline and mounting holes with them.
+the hole pattern below are the board's size and holes as the shelf was
+checked against; the KiCad project's own check compares its outline and
+mounting holes with them.
 
 **Other board or battery.** `PCB_HOLE_DX` and `PCB_HOLE_DY` set the hole pattern
 in the electronics shelf, `PCB_POST_H` how high its posts hold the board above

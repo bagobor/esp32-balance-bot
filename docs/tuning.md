@@ -8,7 +8,8 @@ play in the wheel hubs), so expect to adjust two or three numbers.
 Change them in the remote's **Tuning** screen while the robot balances, or
 with `set <name> <value>` in the serial console. Changes apply at once and
 are lost at power-off until you press **Save to robot** (`save`). **Restore
-defaults** gets you back to a known state.
+defaults** gets you back to a known state; it also erases what was saved
+on the robot.
 
 Try changes in the simulator first if you can. Its **Copy changes for the
 real robot** button gives you the `set` lines to paste.

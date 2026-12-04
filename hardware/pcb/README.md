@@ -1,9 +1,18 @@
 # Circuit board
 
 The electronics as a two-layer board you can order ready-made, instead of
-wiring the perfboard by hand. It carries the same circuit as the
-[perfboard](../../docs/wiring.md#the-board); the 39 wires on the solder
-side become copper tracks. Revision 2 added a screw terminal block for the
+wiring the perfboard by hand: **method B** of the two ways to build the
+robot's electronics. It carries the same circuit as the
+[perfboard](../../docs/wiring.md#method-a-the-perfboard) of method A; the
+39 wires on the solder side become copper tracks.
+
+What to buy for it is in the parts list under
+[Electronics, method B](../BOM.md#electronics-method-b-circuit-board);
+how to [order](#order-it-assembled) and [solder](#soldering) it is on this
+page; where it goes in the robot is in the
+[assembly guide](../../docs/assembly.md#3-electronics).
+
+Revision 2 added a screw terminal block for the
 battery and the switch, and a holder for the fuse. Revision 3 makes the
 four resistors, the small capacitor and the diode surface-mount parts, so
 that an assembly service's machine can place them for little money, and
@@ -55,7 +64,9 @@ labels are printed on both sides, which the usual board houses do at no
 extra cost. The paste file matters only to a service that solders the
 surface-mount parts; a bare board is made without it.
 
-The archive has **not been uploaded to a board house yet**. PCBWay's help
+JLCPCB's upload read the archive as a two-layer board of 82 × 54 mm and
+drew it with its outline (3 December 2026). It has not been uploaded to
+PCBWay. PCBWay's help
 pages name `.gtl`, `.gbl`, `.gts`, `.gbs` and `.gto` for copper, mask and
 labels, and separate `.drl` files for plated and unplated holes, as they
 are here; for the outline they name `.gko` and `.gml`, not the `.gm1`
@@ -80,13 +91,13 @@ The board asks little of the maker:
 | | On this board | A common standard limit |
 |---|---|---|
 | Narrowest track | 0.4 mm | 0.15 mm |
-| Smallest gap between two nets | 0.25 mm | 0.15 mm |
+| Smallest gap between two nets | 0.2 mm, at a teardrop; 0.27 mm between tracks and pads | 0.15 mm |
 | Smallest hole | 0.4 mm | 0.3 mm |
 | Copper around a hole | 0.2 mm | 0.13 mm |
 | Copper to the board's edge | 0.7 mm | 0.3 mm |
 
 Before paying, look at the preview the board house draws from the files
-and compare it with the two pictures on this page: the outline with its
+and compare it with the pictures on this page: the outline with its
 four corner holes, the labels readable from above, the wide tracks on the
 bottom from the terminal block to the fuse and back.
 
@@ -180,7 +191,7 @@ Going by JLCPCB's help pages:
    assembly drawing, with the board's front edge up. `D1`'s bar, the
    cathode, is on the left, as the bar printed on the board. Each switch
    has its pin 1 at the left end of the lower row, beside the printed `1`
-   and right below the driver's `MS1` pin, so that its slides read 1 to 4
+   and right above the driver's `MS1` pin, so that its slides read 1 to 4
    from left to right. Turn a part in the preview if it shows otherwise:
    makers' reels hold parts in different directions, and the file cannot
    know which way this reel's does. The resistors and `C3` work either
@@ -259,7 +270,7 @@ A replacement works if it keeps to this:
 | Sockets and pin headers | one row, 2.54 mm apart, straight; sockets about 8.5 mm high, for 0.64 mm square pins |
 | `C1`, `C2` | 100 µF, 25 V or more, no wider than 6.3 mm, leads 2.5 mm apart |
 | `S1`, `S2` | surface-mount DIP switch with 4 ways and 8 gull-wing leads 2.54 mm apart, slides on top. The pads' centres are 8.89 mm apart across the two rows and each pad is 1.1 mm long (its outer end 5.0 mm from the switch's middle), so the leads should measure about 9.3 to 9.8 mm from tip to tip, as on the kangshen DSIC04LSGET (LCSC C3293154) and the E-Switch KAE04TGGT. No more than 11.2 mm long, 9.8 mm across over the leads and 4.2 mm high: it stands between the two socket strips, and the driver's board hangs about 11 mm above this one. A through-hole DIP switch does not fit this revision; revision 3 took one. |
-| `J11` | 4 screw terminals 3.5 mm apart in one row, wires going in from the side, pins for 1.2 mm holes, the body no more than 4.5 mm behind the pins and 3.1 mm in front of them |
+| `J11` | 4 screw terminals 3.5 mm apart in one row, wires going in from the side, pins for 1.2 mm holes, the body no more than 4.5 mm from the pins on the side the wires go in and 3.1 mm on the other |
 | `XF1` | no replacement: the four holes are those of this Keystone holder, and holders of other makers have other patterns |
 
 ### What stands behind these files
@@ -321,8 +332,9 @@ part table and the checks in [wiring.md](../../docs/wiring.md) apply.
 Every part's place is marked on the board, the small ones with name and
 value beside them. What is different:
 
-- **No wires on the solder side.** The motor supply runs on the bottom in
-  2 mm tracks, the 5 V and 3.3 V supplies in 1 mm tracks, signals in
+- **No wires on the solder side.** Battery + runs to the fuse and back on
+  the bottom and from the switch to the drivers on the top, all in 2 mm
+  tracks; the 5 V supply is in 1 mm tracks, 3.3 V in 0.5 mm, signals in
   0.4 mm.
 - **One ground, filling the free copper** on both sides. The motors'
   return still runs in its own 2 mm track from the battery's `B-` to the
@@ -342,14 +354,14 @@ value beside them. What is different:
   0.4 mm, about 5 mm apart wherever both sides are ground, kept away from
   holes and the silkscreen and covered by the mask.
 - **Teardrops**: where a track meets a pad or a via, KiCad widens the
-  join into a teardrop (164 of them), so it does not narrow to the
+  join into a teardrop (148 of them in the plotted files; a ground pad
+  that lies in the ground fill needs none), so it does not narrow to the
   track at the pad's edge, where a slightly off-centre drill or an
   overheated pad would crack it. They use KiCad's standard settings
   (up to half the pad's size long, at most 1 mm) and keep the usual gap
   to other nets.
 - **DIP switch pads clear of the driver's pins.** Each switch's pads are
-  1.1 mm long instead of 1.7 mm, trimmed at their outer ends (past the
-  tips of the leads), so 0.555 mm of board and 0.455 mm of solder mask lie
+  1.1 mm long instead of 1.7 mm, 0.3 mm trimmed off each end, so 0.555 mm of board and 0.455 mm of solder mask lie
   between them and the driver's header pins beside them, instead of
   0.255 mm and 0.155 mm. One row faces the driver's `GND` and motor pins,
   whose battery voltage a solder bridge from a hand-soldered pin would put
@@ -475,8 +487,8 @@ has soldered before nearby for the first session.
 
 - **Order it with the surface-mount parts placed by machine**
   ([the cheap way](#the-cheap-way-the-surface-mount-parts-placed-by-machine)).
-  What is left is through-hole only: 107 pins, all 2.54 mm apart or
-  wider, on 1.6 mm pads. Those pads are the usual size on kit boards; they
+  What is left is through-hole only: 107 pins, all 2.5 mm apart or
+  wider, on pads of 1.6 mm or more. Those pads are the usual size on kit boards; they
   are not larger because tracks pass between the pins.
 - **Tools:** a temperature-controlled iron with a chisel tip of 2 to
   3 mm, set to about 330 °C for leaded solder or 360 °C for lead-free;
@@ -512,7 +524,8 @@ Estimates after IPC-2221 for 1 oz copper on an outer layer, warming by
 | Track | Width | Carries | In the robot |
 |---|---|---|---|
 | battery to the fuse, the switch and the drivers | 2.0 mm | about 4 A | under 2 A with both motors at 1.0 A; 5 A, the fuse, warms it by about 17 °C |
-| battery to the converter, 5 V, 3.3 V, ground | 1.0 mm | about 2.4 A | under 1 A |
+| battery to the converter, 5 V, ground | 1.0 mm | about 2.4 A | under 1 A |
+| 3.3 V | 0.5 mm | about 1.4 A | under 0.5 A |
 | the same where it passes between two socket pins | 0.4 mm, for a millimetre or two | about 1.2 A | under 1 A |
 | signals | 0.4 mm | | milliamps |
 
@@ -522,11 +535,12 @@ The way to the fuse and back crosses the board twice, in tracks 73 and
 ## What has been checked
 
 The board is drawn in KiCad 10. [`export.py`](../kicad/export.py) checks it
-before it writes any file, and stops at the first thing reported:
+before it writes any file, and writes none if anything is reported:
 
-- KiCad's design rule check, with every rule shown as an error or warning
-  ("all severities") and the zones refilled first: no errors, no warnings,
-  nothing unconnected. The rules are the board house's usual limits for a
+- KiCad's design rule check, with errors and warnings both counted ("all
+  severities") and the zones refilled first: no errors, no warnings,
+  nothing unconnected. Eight of KiCad's tests are switched off in the
+  project, among them silkscreen overlap and text size. The rules are the board house's usual limits for a
   cheap two-layer board (0.2 mm clearance, 0.3 mm tracks, 0.5 mm to the
   edge, 0.4 mm holes), in the project's board setup.
 - every part has a courtyard, the area it takes up, and no two overlap,
@@ -543,7 +557,8 @@ before it writes any file, and stops at the first thing reported:
   the four mounting holes are where its posts are (`params.py`), read
   back from the plotted outline and drill files.
 
-GitHub runs the same checks on every push, in KiCad's own container
+GitHub runs the same checks on every pull request and every push to
+`main`, in KiCad's own container
 (`kicad/kicad:10.0`).
 
 Until revision 6 the board was written by a Python script, `pcb.py`, and
@@ -560,8 +575,9 @@ checks with the schematic parity check take their place.
 
 Revision 2's files were also opened in [tracespace view](https://tracespace.io/view/),
 a Gerber viewer that shares no code with this project. Revision 7's files
-are KiCad's own plots and **have not been opened in an outside viewer**:
-the board house's preview is the first one.
+are KiCad's own plots; the first outside program to read them was
+JLCPCB's upload page (3 December 2026), which drew the board, its outline
+and its parts as on this page.
 
 What has **not** been done:
 
