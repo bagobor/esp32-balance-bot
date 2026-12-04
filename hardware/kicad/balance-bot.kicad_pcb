@@ -1661,7 +1661,7 @@
 				)
 			)
 		)
-		(property "Note" "between its driver's sockets; pin 1 at the end marked 1, right below the driver's MS1 pin"
+		(property "Note" "between its driver's sockets; pin 1 at the end marked 1, right above the driver's MS1 pin"
 			(at 0 0 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -5514,7 +5514,7 @@
 				)
 			)
 		)
-		(property "Note" "between its driver's sockets; pin 1 at the end marked 1, right below the driver's MS1 pin"
+		(property "Note" "between its driver's sockets; pin 1 at the end marked 1, right above the driver's MS1 pin"
 			(at 0 0 0)
 			(layer "F.Fab")
 			(hide yes)

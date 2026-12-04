@@ -4483,7 +4483,7 @@
 				(justify left)
 			)
 		)
-		(property "Note" "between its driver's sockets; pin 1 at the end marked 1, right below the driver's MS1 pin"
+		(property "Note" "between its driver's sockets; pin 1 at the end marked 1, right above the driver's MS1 pin"
 			(at 190.5 111.76 0)
 			(hide yes)
 			(show_name no)
@@ -6019,7 +6019,7 @@
 				(justify left)
 			)
 		)
-		(property "Note" "between its driver's sockets; pin 1 at the end marked 1, right below the driver's MS1 pin"
+		(property "Note" "between its driver's sockets; pin 1 at the end marked 1, right above the driver's MS1 pin"
 			(at 190.5 45.72 0)
 			(hide yes)
 			(show_name no)

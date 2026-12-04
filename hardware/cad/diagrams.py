@@ -614,8 +614,8 @@ def board_layout(path):
         s.text(x + 11, y + 31 + i * 30 - 21, str(i), 12, WHITE, anchor="mm", bold=True)
         s.text(x + 34, y + 31 + i * 30 - 21, step, 15, anchor="lm")
     s.text(40, top + 268, "Dashed outlines are the boards that plug in on top.  Dark strips are sockets, brown ones "
-           "are pin headers for the motor and LED strip plugs.  Holes over the four posts stay empty,\nand so "
-           "does the column of holes between the battery + pads and the left driver.", 15, SOFT)
+           "are pin headers for the motor and LED strip plugs.  Holes over the four posts stay empty.\n"
+           "R3's second leg, beside a battery + pad, leads to a logic pin: no solder between the two.", 15, SOFT)
     s.save(path)
 
 

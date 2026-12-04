@@ -113,8 +113,9 @@ CONVERTER_PADS = {                               # its solder pads, mm
 # Header for the LED strip, in the gap between the drivers.
 STRIP_COL, STRIP_ROWS, STRIP_PINS = 13, (12, 13, 14), ["5V", "DIN", "GND"]
 
-# Battery wires, soldered straight to the board.  Column 3 stays empty next to
-# the + pads: a solder bridge from there would put the battery on a logic pin.
+# Battery wires, soldered straight to the board.  Next to the + pads, column 3
+# holds only R3's second leg (the battery reading): a solder bridge from
+# there would put the battery on a logic pin.
 BATTERY_PLUS = [(1, 12), (2, 12), (2, 13), (1, 13)]
 BATTERY_MINUS = [(1, 14), (2, 14)]
 

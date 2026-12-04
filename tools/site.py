@@ -38,12 +38,13 @@ BRANCH = "main"
 
 # (Markdown file, page it becomes, name in the menu, what is in it) in reading order
 GUIDES = [
-    ("hardware/BOM.md", "hardware/BOM.html", "Parts list", "what to buy and what to print"),
+    ("hardware/BOM.md", "hardware/BOM.html", "Parts list",
+     "what to buy and what to print, with the electronics listed for each way to build the board"),
     ("docs/wiring.md", "docs/wiring.html", "Wiring",
-     "power and signal diagrams, the board hole by hole, driver settings"),
+     "power and signal diagrams, driver settings, and method A: the perfboard hole by hole"),
     ("hardware/pcb/README.md", "hardware/pcb/index.html", "Circuit board",
-     "the board as files to order, instead of wiring a perfboard"),
-    ("docs/assembly.md", "docs/assembly.html", "Assembly", "five illustrated steps"),
+     "method B: the board as files to order, instead of wiring a perfboard"),
+    ("docs/assembly.md", "docs/assembly.html", "Assembly", "five illustrated steps, for either board"),
     ("docs/firmware.md", "docs/firmware.html", "Firmware",
      "flashing, first start, what the lights say, safety behaviour"),
     ("docs/tuning.md", "docs/tuning.html", "Tuning", "how the controller works and which number to change when"),

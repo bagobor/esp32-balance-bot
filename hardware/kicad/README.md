@@ -37,7 +37,9 @@ files here.
   where the fill would be two scraps joined only through that pin (the
   bottom fill joins it).
 - **Teardrops** are switched on for every pad and via. KiCad redraws them
-  when a track changes (Edit > Edit Teardrops sets their shape).
+  when a track changes (Edit > Edit Teardrops sets their shape), and gives
+  none to a ground pad that lies in the ground fill: the plotted files
+  have 148.
 - The board has one ground, `GND`: the motors' return and the logic's
   ground, joined by a track between the converter's `IN-` and `OUT-` and
   by the fill. The ESP32 board's other ground pin is copper of its own,

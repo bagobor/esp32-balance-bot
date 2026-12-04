@@ -1,13 +1,22 @@
 # Wiring
 
-Everything sits on one 50 × 70 mm perfboard on the electronics shelf: the
-ESP32-S3 dev board, the two stepper drivers, the IMU and the 5 V converter.
-The ESP32 board and the drivers plug into sockets so they can be swapped.
-Only the battery lead, the switch, the two motor cables and the LED strip
-come to the board from outside.
+Everything sits on one board on the electronics shelf: the ESP32-S3 dev
+board, the two stepper drivers, the IMU and the 5 V converter. The ESP32
+board and the drivers plug into sockets so they can be swapped. Only the
+battery lead, the switch, the two motor cables and the LED strip come to
+the board from outside.
 
-The same circuit can be ordered as a finished circuit board, with tracks in
-place of the wires: see [The board, made to order](#the-board-made-to-order).
+That board can be built in two ways, with the same circuit:
+
+- [Method A](#method-a-the-perfboard): a 50 × 70 mm perfboard, with every
+  part and 39 wires soldered by hand.
+- [Method B](#method-b-the-circuit-board): a circuit board made to order,
+  with tracks in place of the wires.
+
+[Power](#power) and [Signals](#signals) describe the circuit and hold for
+both. The sections after the two methods (drivers, IMU, LED strip, the
+checks) hold for both too, and say where the methods differ. Each method
+has its own [list of parts](../hardware/BOM.md).
 
 "Left" and "right" are as seen from behind the robot, looking the way it
 drives.
@@ -19,17 +28,19 @@ drives.
 - **Battery**: 3S LiPo, 1300–1500 mAh (9.9–12.6 V), in the size the battery
   shelf is made for (about 75 × 35 × 26 mm). Charge it only with a balance
   charger, outside the robot.
-- **Fuse**: an inline 5 A fuse right at the battery lead, before anything
-  else. A shorted LiPo delivers enough current to start a fire. The robot
-  draws well under 3 A, so 5 A never blows in normal use. The
-  [board made to order](#the-board-made-to-order) has a holder for a 5 A
-  blade fuse on it instead.
+- **Fuse**: 5 A, right at the battery lead, before anything else. A
+  shorted LiPo delivers enough current to start a fire. The robot draws
+  well under 3 A, so 5 A never blows in normal use. In method A it is an
+  inline fuse in the battery's + lead; the
+  [circuit board](#method-b-the-circuit-board) of method B has a holder
+  for a 5 A blade fuse on it.
 - **Switch**: the rocker switch in the top shelf switches battery +. These
   switches are rated for mains AC, not for DC; at 12 V and a few amps that
   is fine, but switch on and off with the robot at rest, not while it
   drives.
 - **Motor supply**: each driver gets its own pair of thick wires
-  (0.5 mm², 20 AWG) straight from the battery pads on the board, and its
+  (0.5 mm², 20 AWG) straight from the battery pads on the board (on the
+  circuit board, 2 mm tracks), and its
   own 100 µF capacitor (25 V or more) across VMOT and GND right at its
   pins. Do not chain one driver's supply from the other, and do not leave
   the capacitors out: without them the voltage spikes from the motor leads
@@ -39,7 +50,8 @@ drives.
   voltage, so set it to 5.0 V on the bench **before** it is soldered to the
   board, and put a drop of nail varnish on its trimmer. A fixed 5 V module
   saves the step.
-- **D1** (1N5819) sits between the converter and the board's 5 V rail. It
+- **D1** (a 1N5819; on the circuit board its surface-mount kind, B5819W)
+  sits between the converter and the board's 5 V rail. It
   lets the USB cable and the battery be connected at the same time: without
   it, USB power could run backwards through the converter to the drivers
   and the battery reading whenever the battery is switched off. The ESP32
@@ -108,7 +120,7 @@ you move them, keep STEP and DIR on GPIO 0–31 (the step interrupt writes
 those pins through the fast register) and stay away from the strapping pins
 0, 3, 45 and 46, and from 35–37 on modules with octal memory (N8R8, N16R8).
 
-## The board
+## Method A: the perfboard
 
 ![Where every part goes on the perfboard](img/board_layout.png)
 
@@ -145,15 +157,17 @@ Solder in this order:
 6. screw the board to its posts in the robot
 7. plug in the drivers, then the ESP32 board
 
-The ESP32 board hangs over the two rear board screws, which is why it goes
-in last. Many perfboards have corner holes of about 2 mm: drill them out to
+The ESP32 board covers part of the rear left board screw, which is why it
+goes in last. Many perfboards have corner holes of about 2 mm: drill them out to
 3.2 mm, and keep solder and wires 6 mm away from them, because the board
 rests on the printed posts there.
 
-The battery + pads are four holes at the left edge. The column of holes
-next to them is left empty on purpose: battery voltage on a logic pin would
-destroy the ESP32, and one empty column makes a solder bridge there
-unlikely. Keep it empty.
+The battery + pads are four holes at the left edge. R3 stands in one of
+them, and its other leg is in the hole right beside it: that leg is the
+battery reading, which leads to GPIO 1. Battery voltage on a logic pin
+would destroy the ESP32, so keep those two joints apart, with no solder
+between them. The hole behind R3's second leg, beside the other
+battery + pad, stays empty for the same reason.
 
 ![The board's wires](img/board_wires.png)
 
@@ -208,36 +222,38 @@ The two thick wires from the switch (battery +) and from the battery plug
 (battery −) are soldered to their pads from the component side and leave
 the board to the left.
 
-### The board, made to order
+## Method B: the circuit board
 
 ![The circuit board from above](img/pcb_top.png)
 
 ![The circuit board as a 3D model, rendered by KiCad](img/pcb_3d.png)
 
 Instead of wiring a perfboard you can have the board made: two layers,
-82 × 54 mm, the same parts in the same places and no wires to solder. The
+82 × 54 mm, the same circuit, the sockets, the converter and the IMU in
+the same places, and no wires to solder. The
 [circuit board page](../hardware/pcb/README.md) has the files to upload,
-the settings to choose and what has been checked, and the parts lists,
-the placement file and the drawing for
-[ordering it with parts soldered in](../hardware/pcb/README.md#order-it-assembled).
-Five things differ from the description above:
+the settings to choose and what has been checked, the parts lists, the
+placement file and the drawing for
+[ordering it with parts soldered in](../hardware/pcb/README.md#order-it-assembled),
+and the [order of soldering](../hardware/pcb/README.md#soldering).
+Five things differ from method A:
 
-- The 39 wires are tracks: skip step 4.
+- The 39 wires are tracks: there is nothing to wire on the solder side.
 - The four resistors, the 100 nF capacitor and the diode are small
   surface-mount parts (size 0805 and SOD-123) and sit elsewhere than on
   the perfboard. A board house's machine can place them for you; by hand
   they go in first. The [circuit board page](../hardware/pcb/README.md#soldering)
   has the order of soldering.
 - The driver type is set with a 4-way DIP switch under each driver, as
-  listed [below](#stepper-drivers), not by leaving wires out. The
+  listed [below](#stepper-drivers), not by which wires are fitted. The
   switches are surface-mount too and go in with the small parts.
 - The battery and the switch are screwed into a terminal block at the
   front left: battery + into `B+`, the switch's two wires into the two
   `SW` terminals, battery − into `B-`. Nothing is soldered to the board's
   edge.
 - The fuse is a 5 A blade fuse (ATO/ATC, the common car fuse) in a holder
-  at the front right, between `B+` and the switch. Leave the inline fuse
-  holder out. The corner holes are already 3.2 mm.
+  at the front right, between `B+` and the switch. There is no inline
+  fuse holder. The corner holes are already 3.2 mm.
 
 The board has not been manufactured yet. The perfboard asks for more
 soldering but nothing has to be ordered and waited for.
@@ -245,7 +261,8 @@ soldering but nothing has to be ordered and waited for.
 ## Stepper drivers
 
 Any step/direction "StepStick" works. The firmware expects 1/16
-microstepping. The three kinds use the same socket, but three pins differ:
+microstepping. The three kinds use the same socket, but three pins differ.
+On the perfboard (method A) the wires you fit set the driver type:
 
 | | A4988 | DRV8825 | TMC2209 (standalone) |
 |---|---|---|---|
@@ -256,9 +273,9 @@ microstepping. The three kinds use the same socket, but three pins differ:
 Where a step-size pin is to stay open, let the wire pass its hole insulated
 instead of soldering it there.
 
-On the [board made to order](#the-board-made-to-order) these connections go
-through a DIP switch with four slides under each driver. Set it before the
-driver is plugged in over it:
+On the [circuit board](#method-b-the-circuit-board) (method B) these
+connections go through a DIP switch with four slides under each driver.
+Set it before the driver is plugged in over it:
 
 | | A4988 | DRV8825 | TMC2209 (standalone) |
 |---|---|---|---|
@@ -311,7 +328,7 @@ skip steps. Put the small heat sinks on the driver chips.
 
 ## IMU
 
-The MPU6050 board (GY-521) lies flat on the perfboard, component side up,
+The MPU6050 board (GY-521) lies flat on the board, component side up,
 soldered on by its pin header, under the ESP32 board. Its pin row runs
 across the robot. Its supply is 3.3 V, which these modules accept on VCC.
 Leave AD0 unconnected (address 0x68).
@@ -369,6 +386,11 @@ not clear the window, flash the board out of its sockets.
 ## Check before first power
 
 Have a multimeter at hand. Nothing is plugged into the sockets yet.
+
+On the circuit board (method B), "a battery + pad" below is the `SW`
+terminal next to `B-`: that is the board's side of the fuse and the
+switch, where the drivers and the converter are fed from. Battery − is
+`B-`.
 
 1. **Shorts.** With the battery unplugged, measure resistance: battery + to
    battery −, 5 V to ground and 3.3 V to ground must not read a short (the
