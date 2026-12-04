@@ -12,6 +12,7 @@ on:
       - "docs/**"
       - "hardware/**"
       - "simulator/**"
+      - "assembly3d/**"
       - "remote/**"
       - "tools/site.py"
       - ".github/workflows/pages.yml"

@@ -20,6 +20,7 @@ The repository holds everything:
 | [Parts list](hardware/BOM.md) | what to buy and what to print, with a list of electronics for each of the two ways to build the board |
 | [3D models](hardware/stl) | six printable parts, no supports, fit a 180 mm bed; [STEP](hardware/step) and the [CadQuery source](hardware/cad) included |
 | [Assembly guide](docs/assembly.md) | five illustrated steps, for either board |
+| [Assembly in 3D](https://bagobor.github.io/esp32-balance-bot/assembly3d/) | the same five steps in the browser: every part goes on in turn, on a model you can turn |
 | [Wiring](docs/wiring.md) | power and signal diagrams, driver settings, and method A: the perfboard hole by hole |
 | [Circuit board](hardware/pcb/README.md) | method B: the same board to order instead of a perfboard: a [KiCad 10 project](hardware/kicad), Gerbers, and the files to have the small parts soldered on |
 | [Firmware](docs/firmware.md) | flashing, first start, safety behaviour |
@@ -95,7 +96,7 @@ board. The ESP32-S3 board and the two stepper drivers plug into its
 sockets and the MPU6050 is soldered onto a pin header; the resistors, the
 diode, a capacitor and the two DIP switches are surface-mount parts a
 board house can solder on. JLCPCB quoted 5 boards with all 5 assembled at 21.44 USD
-before shipping (December 2026). [hardware/pcb](hardware/pcb/README.md)
+before shipping (December 2026), and that order is placed. [hardware/pcb](hardware/pcb/README.md)
 has the files to upload and the settings to choose;
 [hardware/kicad](hardware/kicad) is the source.
 
@@ -110,11 +111,12 @@ core/        the balance controller, plain C++ with no ESP32 code in it
 firmware/    PlatformIO project: sensors, step pulses, WiFi, the control loop
 remote/      the remote-control page (one HTML file, packed into the firmware)
 simulator/   the browser simulator
+assembly3d/  the assembly guide in 3D: every part, fitted step by step
 hardware/    parts list, STL and STEP files, CadQuery source,
              kicad/: the circuit board's KiCad project,
              pcb/: its fabrication and assembly files
 tools/       serve.py: local server that connects the simulator and the remote
-             site.py: builds the web site from site/, the guides and the two pages
+             site.py: builds the web site from site/, the guides and the three pages
 site/        the site's front page, page template and stylesheet
 docs/        guides and pictures
 ```
@@ -140,8 +142,10 @@ The firmware builds, the controller passes its tests against the physics
 model, and the printed parts pass the CAD checks (watertight, no
 collisions, screw lengths). The circuit board passes KiCad's design
 rule check and its check against the schematic. The design has **not yet been built and driven
-as hardware**: the default gains come from the simulator, the parts have
-not been test-printed and the circuit board has not been manufactured.
+as hardware**: the default gains come from the simulator and the parts
+have not been test-printed. The circuit board was ordered from JLCPCB on
+3 December 2026, with its surface-mount parts placed, and has not arrived
+yet.
 Expect to trim a gain or a hole size on the first build, and please open
 an issue with what you find.
 

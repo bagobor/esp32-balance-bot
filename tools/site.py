@@ -14,6 +14,7 @@ What goes in:
     docs/img/             the pictures
     hardware/stl/         the printable parts
     simulator/, remote/   the two pages, as they are
+    assembly3d/           the assembly guide in 3D, as it is
 
 The site keeps the repository's layout, so a link from one guide to another
 only changes its ending.  A link to a file that is not part of the site (a
@@ -63,6 +64,7 @@ COPIES = [
     ("hardware/pcb/assembly", "hardware/pcb/assembly"),
     ("hardware/pcb/balance-bot-pcb-rev7.zip", "hardware/pcb/balance-bot-pcb-rev7.zip"),
     ("simulator", "simulator"),
+    ("assembly3d", "assembly3d"),
     ("remote/index.html", "remote/index.html"),
     ("site/site.css", "site.css"),
     ("site/favicon.svg", "favicon.svg"),

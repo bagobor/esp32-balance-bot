@@ -276,10 +276,11 @@ def place(point):
 # to 3.3 V, way 4 joins RESET to SLEEP.  docs/wiring.md says which ways each
 # kind of driver wants closed.  A surface-mount switch (gull-wing leads, 2.54 mm
 # apart), which the assembler's machine places with the resistors: way n joins
-# its pin n, in the row beside the driver's signal pins and right below the pin
-# it serves, to its pin 9 - n in the other row.  Made for the YE DSIC04LSGET
-# (6.0 mm body, leads 9.3 +- 0.5 mm across) and the E-Switch KAE04TGGT (6.3 mm
-# body, leads 9.8 +- 0.3 mm across), whose feet both lie on these pads.
+# its pin n, in the row beside the driver's signal pins and right above the pin
+# it serves (in front of it on the board), to its pin 9 - n in the other row.
+# Made for the YE DSIC04LSGET (6.0 mm body, leads 9.3 +- 0.5 mm across) and the
+# E-Switch KAE04TGGT (6.3 mm body, leads 9.8 +- 0.3 mm across), whose feet both
+# lie on these pads.
 SWITCH_WAYS = ["M1", "M2", "M3", "RS"]          # as the board calls them
 SWITCH_PINS = ["MS1", "MS2", "MS3", "RST"]      # the driver pin each way's first pin is joined to
 SWITCH_COL = 1                                  # its first way, counted from the driver's first column: under MS1

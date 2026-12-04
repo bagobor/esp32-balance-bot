@@ -203,8 +203,9 @@ export class Renderer {
 
   // Queue a solid for this frame. `shape` is 'box', 'cylinder' or one added with shape().
   // `lit: false` draws it in its plain colour whichever way it faces: a lamp.
-  solid(shape, model, color, { edges = true, shadow = true, lit = true } = {}) {
-    this.items.push({ mesh: this.meshes[shape], model, color, edges, shadow, lit });
+  // `ink` is the colour of its edge lines, where the palette's is not wanted.
+  solid(shape, model, color, { edges = true, shadow = true, lit = true, ink = null } = {}) {
+    this.items.push({ mesh: this.meshes[shape], model, color, edges, shadow, lit, ink });
   }
 
   // Queue a line strip lying on the floor: points = [x, z, x, z, ...].
@@ -322,9 +323,9 @@ export class Renderer {
     }
     gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.disable(gl.CULL_FACE);
-    paint(p.ink, false);
     for (const item of this.items) {
       if (!item.edges) continue;
+      paint(item.ink || p.ink, false);
       positionsOnly(item.mesh.lines);
       gl.uniformMatrix4fv(u.uModel, false, item.model);
       gl.drawArrays(gl.LINES, 0, item.mesh.lineCount);

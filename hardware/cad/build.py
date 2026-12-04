@@ -26,6 +26,7 @@ import assembly  # noqa: E402
 import checks  # noqa: E402
 import params as P  # noqa: E402
 import parts  # noqa: E402
+import asmmesh  # noqa: E402
 import simmesh  # noqa: E402
 import stiffness  # noqa: E402
 
@@ -126,6 +127,8 @@ def main():
     # -- the simulator's model ----------------------------------------------
     print("\nSimulator model")
     print("  " + simmesh.write(items, args.out / "simulator/robot.bin"))
+    print("\nAssembly page's parts")
+    print("  " + asmmesh.write(items, args.out / "assembly3d/parts.bin"))
 
     # -- pictures -----------------------------------------------------------
     if not args.no_render:

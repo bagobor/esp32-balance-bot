@@ -255,8 +255,9 @@ Five things differ from method A:
   at the front right, between `B+` and the switch. There is no inline
   fuse holder. The corner holes are already 3.2 mm.
 
-The board has not been manufactured yet. The perfboard asks for more
-soldering but nothing has to be ordered and waited for.
+The board is on order (JLCPCB, 3 December 2026) and has not been soldered
+or powered yet. The perfboard asks for more soldering but nothing has to
+be ordered and waited for.
 
 ## Stepper drivers
 

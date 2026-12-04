@@ -33,9 +33,12 @@ via, and every file here is plotted from it by KiCad.
 
 ![The board from above](../../docs/img/pcb_top.png)
 
-It has **not been manufactured or assembled yet**. The files are checked as
-described under [What has been checked](#what-has-been-checked), which is
-less than a board that has run a robot. Order the smallest quantity first.
+It is **on order and has not been built into a robot yet**: five boards
+with their surface-mount parts placed were ordered from JLCPCB on
+3 December 2026 and have not arrived. Until one has been soldered and
+powered, the files are checked as described under
+[What has been checked](#what-has-been-checked), which is less than a
+board that has run a robot. Order the smallest quantity first.
 
 ## Order it
 
@@ -297,8 +300,9 @@ A replacement works if it keeps to this:
   from the socket `J1`), and the terminal block, the fuse holder and the
   fuse stay at least 0.5 mm clear of the boards that plug in, of the ESP32
   board's antenna, the capacitors and the heads of the mounting screws.
-- **No assembled board has been ordered.** The files went through
-  JLCPCB's upload on 3 December 2026 for the quote above: the archive was
+- **The first assembled boards are on order**, from JLCPCB, as quoted
+  above, and have not arrived. The files went through JLCPCB's upload on
+  3 December 2026: the archive was
   read as a 2-layer board of 82 × 54 mm, all seven lines of the short
   list matched the expected stock numbers, and the placement preview
   showed `D1` the right way round and both switches turned 180° (the
@@ -581,7 +585,7 @@ and its parts as on this page.
 
 What has **not** been done:
 
-- No board has been made, soldered or powered, by hand or by an
+- No board has arrived yet, and none has been soldered or powered, by hand or by an
   [assembly service](#order-it-assembled).
 - The switch settings for DRV8825 and TMC2209 follow the drivers' data
   sheets and have not been tried.
