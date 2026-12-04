@@ -332,6 +332,7 @@ async function main() {
     if (at || calm) { Object.assign(camera, to); goal = null; return; }
     const turn = 2 * Math.PI;                   // the short way round, however often the user has turned the model
     camera.azimuth -= turn * Math.round((camera.azimuth - to.azimuth) / turn);
+    camera.elevation -= turn * Math.round((camera.elevation - to.elevation) / turn);
     goal = to;
   }
 
@@ -535,7 +536,7 @@ async function main() {
     ];
     const unit = (v) => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; };
     const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-    const f = unit([t[0] - eye[0], t[1] - eye[1], t[2] - eye[2]]), r = unit(cross(f, [0, 1, 0])), u = cross(r, f);
+    const f = unit([t[0] - eye[0], t[1] - eye[1], t[2] - eye[2]]), r = unit(cross(f, [0, ce < 0 ? -1 : 1, 0])), u = cross(r, f);
     const th = Math.tan(FOV / 2), ax = nx * th * (rect.width / rect.height), ay = ny * th;
     const ray = unit([f[0] + r[0] * ax + u[0] * ay, f[1] + r[1] * ax + u[1] * ay, f[2] + r[2] * ax + u[2] * ay]);
     place();
@@ -627,8 +628,12 @@ async function main() {
       hideTip();
     }
     if (pointers.size === 1 && moved > 5) {
-      camera.azimuth += (e.clientX - was[0]) * 0.008;
-      camera.elevation = Math.max(-0.1, Math.min(1.5, camera.elevation + (e.clientY - was[1]) * 0.006));
+      // The model turns every way: under the floor, and on over the top. Head down, left and
+      // right swap, so that the model still follows the finger.
+      const dy = (e.clientY - was[1]) * 0.006;
+      camera.azimuth += (e.clientX - was[0]) * 0.008 * (Math.cos(camera.elevation) < 0 ? -1 : 1);
+      camera.elevation += dy;
+      if (Math.abs(Math.cos(camera.elevation)) < 0.02) camera.elevation += Math.sign(dy || 1) * 0.04;      // not straight down the pole
     }
     pointers.set(e.pointerId, [e.clientX, e.clientY]);
     if (pointers.size === 2) {

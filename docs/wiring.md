@@ -152,8 +152,8 @@ Solder in this order:
    pair of sockets while soldering, so they stand straight and parallel)
 2. the 5 V converter, already set to 5.0 V, on four short wire legs
 3. resistors, diode and capacitors
-4. the wires on the solder side
-5. the IMU
+4. the IMU
+5. the wires on the solder side
 6. screw the board to its posts in the robot
 7. plug in the drivers, then the ESP32 board
 

@@ -45,8 +45,8 @@
       <li><button type="button" data-step="1">1<small>sockets</small></button></li>
       <li><button type="button" data-step="2">2<small>converter</small></button></li>
       <li data-variant="A"><button type="button" data-step="3">3<small>small parts</small></button></li>
-      <li data-variant="A"><button type="button" data-step="4">4<small>wires</small></button></li>
-      <li data-variant="A"><button type="button" data-step="5">5<small>sensor</small></button></li>
+      <li data-variant="A"><button type="button" data-step="4">4<small>sensor</small></button></li>
+      <li data-variant="A"><button type="button" data-step="5">5<small>wires</small></button></li>
       <li data-variant="B"><button type="button" data-step="3">3<small>last parts</small></button></li>
     </ol>
 
@@ -87,13 +87,20 @@
       <ol class="subs">
         <li>The four <b>resistors</b>. R1, R2 and R4 lie flat. R3 stands upright at the left edge, one leg in a battery + pad and the other in the hole beside it: keep those two joints apart, with no solder between them.</li>
         <li>The <b>diode</b>, its stripe to the left, and the small 100 nF <b>capacitor</b>.</li>
-        <li>The two <b>100 µF capacitors</b>, one beside each driver. Mind their polarity.</li>
+        <li>The two <b>100 µF capacitors</b>, one beside each driver. The model shows a + over the hole for the + lead, the longer one. The pale stripe on the can marks the − lead.</li>
       </ol>
     </section>
 
-    <section class="step" data-step="4" data-variant="A" data-title="Wires" data-view="0 0.012 0 3.5 0.95 0.27" hidden>
-      <h2>4. The wires</h2>
-      <p>Turn the board over, about its long side: left stays left. The wires run on the solder side, from joint to joint. Point at a wire for what it joins; <a href="../docs/wiring.html#method-a-the-perfboard">the table</a> lists all 39.</p>
+    <section class="step" data-step="4" data-variant="A" data-title="Motion sensor" data-view="0 0.010 0.004 3.5 0.78 0.27" hidden>
+      <h2>4. The motion sensor</h2>
+      <ol class="subs">
+        <li>Solder the <b>MPU6050 module</b> on by the pin header it comes with, flat, where the ESP32 board will cover it. It is the last part on the component side.</li>
+      </ol>
+    </section>
+
+    <section class="step" data-step="5" data-variant="A" data-title="Wires" data-view="0 0.012 0 3.5 0.95 0.27" hidden>
+      <h2>5. The wires</h2>
+      <p>Every part is on. Turn the board over, about its long side: left stays left. The wires run on the solder side, from joint to joint. Point at a wire for what it joins; <a href="../docs/wiring.html#method-a-the-perfboard">the table</a> lists all 39.</p>
       <ol class="subs">
         <li><b>Battery +</b>, wires 1 to 4. Wires 1 to 3 carry the motor current: use the thick wire.</li>
         <li><b>Ground</b> from the battery − pads, wires 5 to 8. Thick wire for 5 to 7.</li>
@@ -102,20 +109,13 @@
         <li>The <b>signals</b>, wires 20 to 29.</li>
         <li>The ten <b>short links</b>, 30 to 39. They join neighbouring holes, and a blob of solder will do.</li>
       </ol>
-    </section>
-
-    <section class="step" data-step="5" data-variant="A" data-title="Motion sensor" data-view="0 0.010 0.004 3.5 0.78 0.27" hidden>
-      <h2>5. The motion sensor</h2>
-      <ol class="subs">
-        <li>Turn the board back. Solder the <b>MPU6050 module</b> on by the pin header it comes with, flat, where the ESP32 board will cover it.</li>
-      </ol>
       <p>The board is done. Next come its power leads, the checks and the drivers: <a href="./?step=1">step 1 of the assembly</a>.</p>
     </section>
 
     <section class="step" data-step="3" data-variant="B" data-title="Capacitors and motion sensor" data-view="0 0.012 0 3.5 0.72 0.27" hidden>
       <h2>3. Capacitors and motion sensor</h2>
       <ol class="subs">
-        <li>The two <b>100 µF capacitors</b>, the + lead in the square pad.</li>
+        <li>The two <b>100 µF capacitors</b>, the + lead, the longer one, in the square pad: the model shows a + over it. The pale stripe on the can marks the − lead.</li>
         <li>The <b>MPU6050 module</b>, flat on its pin header.</li>
       </ol>
       <p>Then set the <a href="../hardware/pcb/#switches-for-the-driver-type">DIP switch under each driver</a> for your driver type: the drivers will cover the switches.</p>
