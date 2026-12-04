@@ -28,8 +28,7 @@ const EXPLODE_TIME = 1.8;     // seconds to pull the whole robot apart
 const PARTS_TIME = 3.4;       // seconds for the parts of the first phase
 const PARTS_STAGGER = 0.62;   // how much of that the last part waits before it starts
 const TURN_TIME = 1.5;        // seconds to turn the work over
-const WIRE_TIME = 0.3;        // seconds from one wire's start to the next one's
-const WIRE_SPAN = 1.7;        // a wire takes this many of those to be laid
+const WIRE_TIME = 0.3;        // seconds to lay one wire; the next starts when it is down
 
 // Where the camera looks from in each step of the assembly: [target x, y, z], azimuth, elevation,
 // distance. A page can say otherwise with <section data-view="x y z azimuth elevation distance">.
@@ -149,7 +148,7 @@ async function main() {
     const key = (p) => p.step * 100 + (p.moves.length ? p.moves[0][1] : 0);
     const early = mine.filter((p) => !flip.includes(p.step) && p.explode.some((v) => v !== 0));
     const keys = [...new Set(early.map(key))].sort((a, b) => a - b);
-    const total = PARTS_TIME + TURN_TIME + (late.length - 1 + WIRE_SPAN) * WIRE_TIME;
+    const total = PARTS_TIME + TURN_TIME + late.length * WIRE_TIME;
     return {
       slot: new Map(late.map((p, i) => [p, i])),
       rank: new Map(early.map((p) => [p, keys.length > 1 ? keys.indexOf(key(p)) / (keys.length - 1) : 0])),
@@ -158,8 +157,8 @@ async function main() {
   };
   const overviews = { A: overviewOf('A'), B: overviewOf('B') };
   const overview = () => (state.step === 0 ? overviews[state.board] : null);
-  // How far along the last phase is, counted in pieces: piece i is laid from i to i + WIRE_SPAN.
-  const wiring = (ov) => ((1 - state.t - ov.turn) / (1 - ov.turn)) * (ov.count - 1 + WIRE_SPAN);
+  // How far along the last phase is, counted in pieces: piece i is laid from i to i + 1.
+  const wiring = (ov) => ((1 - state.t - ov.turn) / (1 - ov.turn)) * ov.count;
   // What a step shows: on the bench the shelf in hand, on the robot all that is on it so far.
   const inStep = (p, step) => fits(p) && (step === 0 || (p.step <= step && (!bench[step] || p.group === bench[step])));
   // How high the work must stand to rest on the floor, turned over by `over` (0..1).
@@ -214,15 +213,15 @@ async function main() {
       p.at[0] = p.at[1] = p.at[2] = 0;
       p.turn = 0; p.laid = 1;
       if (!p.shown) continue;
-      const ov = overview();
+      const ov = overview(), loose = 1 - ease(2 * turned);   // nothing comes off a work that still hangs face down
       if (ov) {
-        if (ov.slot.has(p)) p.laid = Math.max(0, Math.min(1, (wiring(ov) - ov.slot.get(p)) / WIRE_SPAN));
+        if (ov.slot.has(p)) p.laid = Math.max(0, Math.min(1, wiring(ov) - ov.slot.get(p)));
         else if (ov.rank.has(p)) {
           const k = 1 - ease(((1 - state.t) / ov.parts - ov.rank.get(p) * PARTS_STAGGER) / (1 - PARTS_STAGGER));
-          for (let i = 0; i < 3; i++) p.at[i] = p.explode[i] * k;
+          for (let i = 0; i < 3; i++) p.at[i] = p.explode[i] * k * loose;
         }
       } else if (step === 0) {
-        const k = ease(state.t);
+        const k = ease(state.t) * loose;
         for (let i = 0; i < 3; i++) p.at[i] = p.explode[i] * k;
         if (p.grow !== undefined) p.laid = 1 - ease(3 * state.t);       // the wires come off first
       } else {
@@ -348,14 +347,15 @@ async function main() {
     });
   };
 
-  // Step 0: the way the play button would go, -1 together or 1 apart.
-  const heading = () => (state.t >= 1 ? -1 : state.t <= 0 ? 1 : state.dir || (overview() || state.t > 0.5 ? -1 : 1));
+  // Step 0: the way the play button would go, -1 together or 1 apart: on after a pause, and to
+  // the far end from where the slider was put by hand.
+  const heading = () => (state.t >= 1 ? -1 : state.t <= 0 ? 1 : state.dir || (state.t > 0.5 ? -1 : 1));
   // What a two-phase overview is at, for the line under the title.
   const doing = () => {
     const ov = overview(), u = 1 - state.t;
     if (!ov || u <= 0) return '';
     if (u < ov.parts) return 'the parts go on';
-    if (u < ov.turn) return 'turned over for the wires';
+    if (u < ov.turn) return 'the board turns over';
     if (u >= 1) return 'solder side up';
     return `wire ${Math.max(1, Math.min(ov.count, Math.floor(wiring(ov)) + 1))} of ${ov.count}`;
   };
@@ -464,7 +464,7 @@ async function main() {
   $('next').addEventListener('click', () => go(state.step + 1));
   $('play').addEventListener('click', play);
   $('progress').addEventListener('input', (e) => {
-    state.t = e.target.value / 1000; state.playing = 0; state.wait = 0;
+    state.t = e.target.value / 1000; state.playing = 0; state.wait = 0; state.dir = 0;
     syncProgress();
     invalidate();
   });
